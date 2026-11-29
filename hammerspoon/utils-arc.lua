@@ -9,7 +9,7 @@ local BROWSER_KEY = ";"
 
 local PERSONAL_PROFILE = "2"
 local WORK_PROFILE = "4"
-local PROFILE_5 = "5"
+local PROFILE_6 = "6"
 
 ---@type fun(modifiers: table, key: string, appName: string, callback?: function)
 local assignAppHotKey
@@ -25,16 +25,16 @@ local function setArcProfile(profileIndex)
    -- end)
 end
 
----@alias Browser "zen"|"arcPersonal"|"arcWork"|"arc5"
+---@alias Browser "zen"|"arcPersonal"|"arcWork"|"arc6"
 
 ---@type table<Browser, string>
 local BROWSER_LABELS = {
    zen = "Zen",
    arcPersonal = "Arc Personal",
    arcWork = "Arc Work",
-   arc5 = "Arc #5",
+   arc6 = "Arc #6",
 }
-local BROWSER_ORDER = { "zen", "arcPersonal", "arcWork", "arc5" }
+local BROWSER_ORDER = { "zen", "arcPersonal", "arcWork", "arc6" }
 
 -- Stored with the PID so the override survives config reloads but not a Hammerspoon restart
 local SETTINGS_KEY = "browserOverride"
@@ -100,16 +100,16 @@ local function setupArcHotkeys()
    local setWork = function()
       setArcProfile(WORK_PROFILE)
    end
-   local setProfile5 = function()
-      setArcProfile(PROFILE_5)
+   local setProfile6 = function()
+      setArcProfile(PROFILE_6)
    end
 
    local browser = M.getBrowser()
    if browser == "zen" then
       assignAppHotKey(hyperkey, BROWSER_KEY, "Zen")
       assignAppHotKey(allkey, BROWSER_KEY, "Zen")
-   elseif browser == "arc5" then
-      assignAppHotKey(hyperkey, BROWSER_KEY, "Arc", setProfile5)
+   elseif browser == "arc6" then
+      assignAppHotKey(hyperkey, BROWSER_KEY, "Arc", setProfile6)
       assignAppHotKey(allkey, BROWSER_KEY, "Arc", setWork)
    elseif browser == "arcPersonal" then
       assignAppHotKey(hyperkey, BROWSER_KEY, "Arc", setPersonal)
@@ -193,7 +193,7 @@ function M.setup(hotKeyBinder)
    updateMenubar()
    setupArcHotkeys()
 
-   -- usage: hammerspoon://browser?name=zen|arcPersonal|arcWork|arc5|default
+   -- usage: hammerspoon://browser?name=zen|arcPersonal|arcWork|arc6|default
    hs.urlevent.bind("browser", function(_name, params)
       local name = params and params.name
       if name == "default" then
