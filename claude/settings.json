@@ -56,6 +56,11 @@
           {
             "type": "command",
             "command": ": 'Replying marks the chat read in tmux. stdout would be added to the prompt, so drop it'; \"$HOME/bin/claude-unread.sh\" read >/dev/null"
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/bin/claude-memory-check.sh\" 2>/dev/null || true",
+            "timeout": 10
           }
         ]
       }
