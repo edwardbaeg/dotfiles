@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code UserPromptSubmit hook: when this Mac is short on memory, ask a Herdr
-# lead to suggest cleanups in its reply. Silent (exit 0, no output) otherwise.
+# lead to hand a cleanup scan to a helper agent, so the lead's own task isn't
+# interrupted. Silent (exit 0, no output) otherwise.
 #
 # Overrides: CLAUDE_MEMCHECK_SWAP_PCT (default 75), CLAUDE_MEMCHECK_INTERVAL seconds (default 1800).
 
@@ -47,15 +48,20 @@ esac
 swap_gb=$(awk -v u="$swap_used" -v t="$swap_total" 'BEGIN { printf "%.1f of %.0f GB", u / 1024, t / 1024 }')
 summary="swap ${swap_pct}% full (${swap_gb}), memory pressure ${pressure_label}"
 
-herdr notification show "Memory is tight" --body "$summary. $agent_name will suggest cleanups." --sound none >/dev/null 2>&1
+herdr notification show "Memory is tight" --body "$summary. $agent_name will hand a cleanup scan to a helper." --sound none >/dev/null 2>&1
 
-context="Memory is tight on this Mac: ${summary}. You are a Herdr lead (${agent_name}), so after answering the user's message, add a short \"Memory\" section with the 3-5 cleanups that would free the most, each with roughly how much it frees:
+context="Memory is tight on this Mac: ${summary}. You are a Herdr lead (${agent_name}). Don't do the cleanup scan yourself or add it to your reply; hand it to a helper:
+- If herdr agent list shows a mem-scan or mem-usage agent that is idle or done, send it the scan below with herdr agent prompt <name> (no --wait).
+- Otherwise start one in its own tab in your workspace: herdr tab create --workspace \"\$HERDR_WORKSPACE_ID\" --cwd \"\$PWD\" --label \"helper: mem-scan\" --no-focus, then herdr agent start mem-scan --kind claude --pane <root_pane_id>, then prompt it with the scan.
+Don't wait for it: the helper reports to the user in its own tab. In your reply, say at most one line about it, then carry on with the user's message.
+
+The scan to send the helper: list the 3-5 cleanups that would free the most memory, each with roughly how much it frees:
 - Dev servers left running (storybook, vite, next, tsc --watch, jest/vitest watch): use ps -axo pid,rss,command and lsof -a -p <pid> -d cwd to name the worktree that started each.
 - Herdr agents with no real activity in days, or whose PR is merged or ticket closed. Judge recency from the newest ~/.claude/projects/<cwd-slug>/*.jsonl for the agent's cwd, not from Herdr's agent_session id, which can be stale.
 - Claude sessions running outside Herdr.
-Suggest only: never kill a process or close an agent, tab or workspace without the user's explicit yes, and re-list right before acting. If the user's message is urgent, a one-line offer to do the scan is enough."
+Suggest only: never kill a process or close an agent, tab or workspace without the user's explicit yes, and re-list right before acting."
 
-jq -n --arg ctx "$context" --arg msg "Memory is tight ($summary); asking $agent_name for cleanup suggestions." '{
+jq -n --arg ctx "$context" --arg msg "Memory is tight ($summary); asking $agent_name to hand a cleanup scan to a helper." '{
   systemMessage: $msg,
   hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: $ctx }
 }'
