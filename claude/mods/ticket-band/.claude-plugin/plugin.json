@@ -1,0 +1,6 @@
+{
+  "name": "ticket-band",
+  "version": "0.1.0",
+  "description": "Band above the prompt with the branch's Linear ticket and its PR's CI status",
+  "types": "./types/index.d.ts"
+}
