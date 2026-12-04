@@ -51,6 +51,7 @@ keybind = super+s=text:\x1bs
 keybind = super+d=text:\x1bd
 keybind = super+f=text:\x1bf
 keybind = super+g=text:\x1bg
+keybind = super+o=text:\x1bo
 keybind = super+z=text:\x1bz
 keybind = super+slash=text:\x1b/
 # M-| rather than M-\ in tmux; see the split binding there for why
