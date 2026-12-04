@@ -1,5 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "wheelScrollAccelerationEnabled": false,
   "env": {
     "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/answer-highlight:~/.claude/mods/ticket-band"
   },
