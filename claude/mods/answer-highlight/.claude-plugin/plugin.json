@@ -1,0 +1,5 @@
+{
+  "name": "answer-highlight",
+  "version": "0.1.0",
+  "description": "Draws answers to Claude's questions on the user-prompt background"
+}
