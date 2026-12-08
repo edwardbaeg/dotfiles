@@ -27,6 +27,7 @@ declare module 'claude-code' {
     tracker: {
       boards: Shaped<Board[]>
       current: string | null
+      cursor: number
     }
   }
 }

@@ -23,6 +23,7 @@ const GLYPH: Record<Status, { mark: string; color?: Color; dim?: boolean }> = {
 // Change the shape tag when Board's fields change, so a stale cache is dropped.
 const boards = atom({ plugin: 'tracker', key: 'boards' } as const, [], { shape: 'boards-1' })
 const current = atom({ plugin: 'tracker', key: 'current' } as const, null)
+const cursor = atom({ plugin: 'tracker', key: 'cursor' } as const, 0)
 
 type Ctx = { repo?: string; worktree?: string; branch?: string }
 type ItemInput = {
@@ -334,9 +335,63 @@ const INPUT_SCHEMA = {
   required: ['action'],
 }
 
-async function show($: EngineInterface, slug?: string) {
-  if (slug) await update($, current, () => slug)
-  return $.ui.open({ id: PANE, title: 'Tracker' })
+// The pane falls back to the top-ranked board until one is picked; `list` must already be ordered.
+async function shownBoard($: EngineInterface, list: Board[]): Promise<Board | undefined> {
+  const selected = await read($, current)
+  return list.find(b => b.slug === selected) ?? list[0]
+}
+
+async function select($: EngineInterface, slug: string) {
+  await update($, current, () => slug)
+  await update($, cursor, () => 0)
+}
+
+// Only /board, typed by the person, opens with focus; an agent's write must not steal the prompt.
+async function show($: EngineInterface, slug?: string, { focus = false } = {}) {
+  if (slug) await select($, slug)
+  return $.ui.open({ id: PANE, title: 'Tracker', ...(focus ? { focus: true as const } : {}) })
+}
+
+// What j/k walk: the shown board's items, then the board list when there's more than one board.
+type Row = { key: string; item: Item } | { key: string; board: Board }
+
+async function view($: EngineInterface) {
+  const ctx = await contextOf($)
+  const list = ordered(await read($, boards), ctx)
+  const board = await shownBoard($, list)
+  if (!board) return undefined
+  const rows: Row[] = allItems(board).map(item => ({ key: `item:${item.id}`, item }))
+  if (list.length > 1) rows.push(...list.map(other => ({ key: `board:${other.slug}`, board: other })))
+  const at = Math.min(Math.max(0, await read($, cursor)), rows.length - 1)
+  return { ctx, list, board, rows, at }
+}
+
+const KEYS = new Set(['j', 'k', 'g', 'G', 'h', 'l', 'return', 'q'])
+
+async function onKey($: EngineInterface, key: string) {
+  if (key === 'q') return $.ui.close({ id: PANE })
+  const v = await view($)
+  if (!v) return
+  const { list, board, rows, at } = v
+  const moveTo = async (index: number) => {
+    const row = rows[Math.min(Math.max(0, index), rows.length - 1)]
+    if (!row) return
+    await update($, cursor, () => rows.indexOf(row))
+    await $.ui.scroll({ in: PANE, to: { key: row.key } })
+  }
+  if (key === 'j') return moveTo(at + 1)
+  if (key === 'k') return moveTo(at - 1)
+  if (key === 'g') return moveTo(0)
+  if (key === 'G') return moveTo(rows.length - 1)
+  if (key === 'h' || key === 'l') {
+    const next = list[(list.indexOf(board) + (key === 'l' ? 1 : -1) + list.length) % list.length]!
+    await select($, next.slug)
+    return $.ui.scroll({ in: PANE, to: 'start' })
+  }
+  const row = rows[at]
+  if (!row) return
+  if ('board' in row) return select($, row.board.slug)
+  if (row.item.link) await $.process.run(['open', row.item.link], { timeoutMs: 5000 })
 }
 
 export const register: Register = on => {
@@ -375,23 +430,41 @@ export const register: Register = on => {
   on('command.run', { command: 'board' }, async ($, e) => {
     const list = await refresh($)
     const name = e.args.trim()
+    const isOpen = (await $.ui.panes()).some(pane => pane.id === PANE)
+    const close = async () => {
+      await $.ui.close({ id: PANE })
+      return { text: 'Tracker closed.' }
+    }
     if (name) {
       const target = resolve(list, name)
       if (!target) return { text: `No board "${name}". Boards: ${list.map(b => b.slug).join(', ') || 'none'}` }
-      await show($, target.slug)
+      // Naming the board already on screen toggles like a bare /board; any other board switches.
+      const onScreen = await shownBoard($, ordered(list, await contextOf($)))
+      if (isOpen && onScreen?.slug === target.slug) return close()
+      await show($, target.slug, { focus: true })
       return { text: `Tracker: ${target.title}` }
     }
-    await show($)
+    if (isOpen) return close()
+    await show($, undefined, { focus: true })
     return { text: list.length ? 'Tracker opened.' : 'Tracker opened. No boards yet: ask Claude to track something.' }
+  })
+
+  // Keys reach this hook only while the pane holds the keyboard. Answer at once and act after,
+  // since a key the hook leaves unanswered for 50 ms goes on to the engine.
+  on('ui.key', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
+    if (e.ctrl || e.meta) return next(e)
+    const key = e.shift && e.key === 'g' ? 'G' : e.key
+    if (!KEYS.has(key)) return next(e)
+    void onKey($, key).catch(error => $.ui.log(`tracker: key ${key} failed: ${String(error)}`, { to: 'debug' }))
+    return {}
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button, Link } = $.ui.resolve(e)
-    const ctx = await contextOf($)
-    const list = ordered(await read($, boards), ctx)
     const width = e.props.bodyColumns
+    const v = await view($)
 
-    if (!list.length) {
+    if (!v) {
       return (
         <Box flexDirection="column">
           <Text dimColor>No boards yet.</Text>
@@ -400,30 +473,23 @@ export const register: Register = on => {
       )
     }
 
-    const selected = await read($, current)
-    const index = Math.max(0, list.findIndex(b => b.slug === selected))
-    const board = list[index]!
-    const step = (by: number) => () =>
-      void update($, current, () => list[(index + by + list.length) % list.length]!.slug)
+    const { ctx, list, board, rows, at } = v
+    const focused = e.props.isFocused
+    const isCursor = (key: string) => focused && rows[at]?.key === key
     const c = counts(allItems(board))
-    const marker = ['●', '○', ' '][rank(board, ctx)]
     const where = [board.repo, board.branch].filter(Boolean).join(' · ')
+    // Home is the board /board opens on by default, but only when it belongs to this repo.
+    const home = rank(list[0]!, ctx) < 2 ? list[0] : undefined
 
     return (
       <Box flexDirection="column" width={width}>
         <Box flexDirection="row" justifyContent="space-between">
-          <Box flexDirection="row" flexShrink={1}>
-            {list.length > 1 && <Button label="‹" hotkey="[" onPress={step(-1)} />}
-            <Text bold wrap="truncate-end"> {marker} {board.title} </Text>
-            {list.length > 1 && <Button label="›" hotkey="]" onPress={step(1)} />}
-          </Box>
+          <Text bold wrap="truncate-end">{board === home ? '⌂ ' : ''}{board.title}</Text>
           <Text color={c.fail ? 'error' : c.pass === c.total ? 'success' : undefined}>
-            {c.pass}/{c.total}
+            {' '}{c.pass}/{c.total}
           </Text>
         </Box>
-        <Text dimColor wrap="truncate-end">
-          {where || 'no repo'}{list.length > 1 ? ` · ${index + 1} of ${list.length}` : ''}
-        </Text>
+        <Text dimColor wrap="truncate-end">{where || 'no repo'}</Text>
         {board.sections.map(section => {
           const s = counts(section.items)
           return (
@@ -442,11 +508,14 @@ export const register: Register = on => {
               )}
               {section.items.map(item => {
                 const glyph = GLYPH[item.status]
+                const rowKey = `item:${item.id}`
                 return (
-                  <Box flexDirection="column">
+                  <Box key={rowKey} flexDirection="column">
                     <Box flexDirection="row">
                       <Text color={glyph.color} dimColor={glyph.dim}>{glyph.mark} </Text>
-                      <Text wrap="truncate-end" dimColor={item.status === 'skipped'}>{item.title}</Text>
+                      <Text wrap="truncate-end" inverse={isCursor(rowKey)} dimColor={item.status === 'skipped'}>
+                        {item.title}
+                      </Text>
                       {item.link && (
                         <Text>
                           {' '}
@@ -465,6 +534,34 @@ export const register: Register = on => {
             </Box>
           )
         })}
+        {list.length > 1 && (
+          <Box flexDirection="column" marginTop={1}>
+            <Text dimColor>{'─'.repeat(Math.max(1, width))}</Text>
+            {list.map(other => {
+              const o = counts(allItems(other))
+              const isShown = other === board
+              return (
+                <Button key={`board:${other.slug}`} onPress={() => void select($, other.slug)}>
+                  <Text
+                    bold={isShown}
+                    inverse={isCursor(`board:${other.slug}`)}
+                    dimColor={!isShown && rank(other, ctx) === 2}
+                  >
+                    {isShown ? '▸ ' : '  '}{other === home ? '⌂ ' : '  '}{other.title}
+                  </Text>
+                  <Text dimColor> {o.pass}/{o.total}</Text>
+                </Button>
+              )
+            })}
+          </Box>
+        )}
+        <Box marginTop={1}>
+          <Text dimColor wrap="wrap">
+            {focused
+              ? `j/k g/G move · ⏎ open${list.length > 1 ? ' · h/l board' : ''} · q close`
+              : 'click or ctrl+x tab for keys'}
+          </Text>
+        </Box>
       </Box>
     )
   })
