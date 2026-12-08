@@ -8,8 +8,8 @@
 
 local M = {}
 
--- Condensed so the status items take less menubar space
-local TITLE_FONT = { name = "AvenirNextCondensed-Medium", size = 13 }
+-- Stock menubar font, shrunk so the status items take less space
+local TITLE_FONT = { name = hs.styledtext.defaultFonts.menuBar.name, size = 11 }
 
 -- Standardized "ABBR✓"/"ABBR✗" title, shared with menubar items outside this module
 ---@param abbreviation string
