@@ -33,6 +33,7 @@
 [push]
   followTags = true
   autoSetupRemote = true
+  useForceIfIncludes = true
 [pull]
   rebase = true
 [diff]

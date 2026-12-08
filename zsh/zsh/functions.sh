@@ -385,6 +385,47 @@ function wttr() {
 	fi
 }
 
+# Force pushes use --force-with-lease so they can't overwrite commits pushed since the last fetch;
+# `command git push --force` still does a plain force push
+function git() {
+	local args=() arg subcommand_seen=false in_push=false expect_value=false rewritten=false
+	for arg in "$@"; do
+		if $expect_value; then
+			args+=("$arg")
+			expect_value=false
+			continue
+		fi
+		if ! $subcommand_seen; then
+			case "$arg" in
+			-C | -c | --git-dir | --work-tree | --namespace) expect_value=true ;;
+			-*) ;;
+			push) subcommand_seen=true in_push=true ;;
+			*) subcommand_seen=true ;;
+			esac
+		elif $in_push; then
+			case "$arg" in
+			--) in_push=false ;;
+			--force)
+				arg=--force-with-lease
+				rewritten=true
+				;;
+			-o | --push-option | --repo | --receive-pack | --exec) expect_value=true ;;
+			-*)
+				# Bundled short flags like -uf; only flags that take no value can be bundled with f
+				if [[ "$arg" =~ ^-[46dnquv]*f[46dnquvf]*$ ]]; then
+					[[ "${arg//f/}" != "-" ]] && args+=("${arg//f/}")
+					arg=--force-with-lease
+					rewritten=true
+				fi
+				;;
+			esac
+		fi
+		args+=("$arg")
+	done
+	$rewritten && echo "git: using --force-with-lease instead of --force" >&2
+	command git "${args[@]}"
+}
+
 # always pipe brew leaves to fzf
 function brew() {
 	if [[ "$*" == "leaves" ]]; then
