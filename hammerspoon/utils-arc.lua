@@ -118,7 +118,7 @@ local function setupArcHotkeys()
       assignAppHotKey(allkey, BROWSER_KEY, "Arc", setWork)
    else
       assignAppHotKey(hyperkey, BROWSER_KEY, "Arc", setWork)
-      assignAppHotKey(allkey, BROWSER_KEY, "Arc", setPersonal)
+      assignAppHotKey(allkey, BROWSER_KEY, "Zen")
    end
 end
 
