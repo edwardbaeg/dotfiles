@@ -12,8 +12,8 @@ The user agreed to move a task out of this conversation, or asked for a handoff.
 1. **Pick the target.** Run `herdr agent list` right before sending, not from memory. Match on `cwd` (the repo or worktree the task touches) and topic or ticket, not on the agent's name alone. Prefer an existing `lead-*` there; skip agents that are `blocked` or mid-turn on something else unless the user named them.
 2. **No fitting lead?** Start a helper in its own tab, following the naming rules in `## Herdr` of AGENTS.md:
    ```bash
-   herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd <repo> --label "<role>: <name>" --no-focus
-   herdr agent start <name> --kind claude --pane <root_pane_id>
+   herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd <repo> --label "<role>: <role>-<topic>" --no-focus
+   herdr agent start <role>-<topic> --kind claude --pane <root_pane_id>
    ```
    Use the target repo as `--cwd`, not this session's. If it will lead its own work, make the brief's first instruction to rename itself `lead-<topic>` and label its tab.
 3. **Rename if needed.** If the target's name no longer fits what it will own, rename it (`herdr agent rename`, `herdr tab rename`) and say so at the top of the brief.
