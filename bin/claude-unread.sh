@@ -2,7 +2,6 @@
 # Tracks Claude chats with a reply you haven't read, and mirrors that into tmux:
 # - pane option @claude_unread on panes showing an unread chat, for the window tab marks
 # - global option @claude_unread_count, for the status bar
-# bin/tmux-agents-sidebar.sh reads the state dir itself.
 #
 # A chat turns unread when Claude ends a turn (Stop hook), unless it's on screen right then. It's
 # read again once you reply (UserPromptSubmit hook) or look at it (tmux focus and title hooks).
