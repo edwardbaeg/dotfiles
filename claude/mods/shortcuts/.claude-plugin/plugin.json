@@ -1,0 +1,5 @@
+{
+  "name": "shortcuts",
+  "version": "0.1.0",
+  "description": "One-word prompts and slash commands that run a shell command with no model turn"
+}
