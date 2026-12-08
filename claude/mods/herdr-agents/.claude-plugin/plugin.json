@@ -1,0 +1,6 @@
+{
+  "name": "herdr-agents",
+  "version": "0.1.0",
+  "description": "Pane listing Herdr agents by status, blocked first, with jump-to-agent; band row counting blocked agents",
+  "types": "./types/index.d.ts"
+}

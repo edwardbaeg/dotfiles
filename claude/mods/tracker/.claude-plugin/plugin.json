@@ -1,0 +1,6 @@
+{
+  "name": "tracker",
+  "version": "0.1.0",
+  "description": "Shared boards of status-tracked items (QA matrices, to-dos, pre-PR checklists) with a pane and a tool agents fill in",
+  "types": "./types/index.d.ts"
+}
