@@ -1,9 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "wheelScrollAccelerationEnabled": false,
-  "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/answer-highlight:~/.claude/mods/ticket-band:~/.claude/mods/herdr-agents:~/.claude/mods/tracker"
-  },
   "permissions": {
     "allow": [
       "Bash(grep:*)",
@@ -101,13 +97,24 @@
     "code-review@claude-plugins-official": true,
     "notion@claude-plugins-official": true,
     "figma@claude-plugins-official": true,
-    "codex@openai-codex": true
+    "codex@openai-codex": true,
+    "answer-highlight@dotfiles-mods": true,
+    "herdr-agents@dotfiles-mods": true,
+    "shortcuts@dotfiles-mods": true,
+    "ticket-band@dotfiles-mods": true,
+    "tracker@dotfiles-mods": true
   },
   "extraKnownMarketplaces": {
     "openai-codex": {
       "source": {
         "source": "github",
         "repo": "openai/codex-plugin-cc"
+      }
+    },
+    "dotfiles-mods": {
+      "source": {
+        "source": "directory",
+        "path": "~/.claude/mods"
       }
     }
   },
@@ -126,13 +133,10 @@
   "editorMode": "vim",
   "preferredNotifChannel": "terminal_bell",
   "autoCompactEnabled": true,
+  "wheelScrollAccelerationEnabled": false,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
-  "allowedTools": ["Grep", "Ls"],
-  "feedbackSurveyState": {
-    "lastShownTime": 1754085487247
-  },
   "autoMode": {
     "environment": [
       "### Org-wide",
@@ -161,5 +165,12 @@
       "**Org-specific CLIs**: None configured",
       "Routine actions under this repo's own paths (stow targets, Makefile targets like stow-*, lint, test) are routine for this project"
     ]
+  },
+  "allowedTools": [
+    "Grep",
+    "Ls"
+  ],
+  "feedbackSurveyState": {
+    "lastShownTime": 1754085487247
   }
 }
