@@ -11,7 +11,7 @@ if [ -n "${FLOAT_TERM}" ]; then
 	if [ "$(tmux display-message -p -F "#{session_name}")" = "popup" ]; then
 		tmux detach-client
 	else
-		tmux popup -d '#{pane_current_path}' -xC -yC -w70% -h70% -E "tmux attach -t popup || tmux new -s popup"
+		tmux popup -d '#{pane_current_path}' -xC -yC -w90% -h90% -T ' Cmd+O to close ' -E "tmux attach -t popup || tmux new -s popup"
 	fi
 else
 	if [ "${PANE_COUNT}" = 1 ]; then
