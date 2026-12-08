@@ -7,3 +7,4 @@ mpv/watch_later
 __pycache__
 copy-default-pass.sh
 .playwright-mcp/
+*.rayconfig
