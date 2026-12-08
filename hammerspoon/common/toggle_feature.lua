@@ -8,6 +8,17 @@
 
 local M = {}
 
+-- Condensed so the status items take less menubar space
+local TITLE_FONT = { name = "AvenirNextCondensed-Medium", size = 13 }
+
+-- Standardized "ABBR✓"/"ABBR✗" title, shared with menubar items outside this module
+---@param abbreviation string
+---@param state boolean
+---@return hs.styledtext
+function M.title(abbreviation, state)
+   return hs.styledtext.new(abbreviation .. (state and "✓" or "✗"), { font = TITLE_FONT })
+end
+
 -- Creates a new toggle feature instance
 -- @param config table Configuration object with the following fields:
 --   - name: string - Used for URL event binding (e.g., "autoreload")
@@ -40,10 +51,7 @@ function M.new(config)
    -- Update menubar display and save state
    local function setDisplay(state)
       if instance.menubar then
-         -- Use standardized format: "ABBR✓" or "ABBR✗"
-         local status = state and "✓" or "✗"
-         local title = config.abbreviation .. status
-         instance.menubar:setTitle(title)
+         instance.menubar:setTitle(M.title(config.abbreviation, state))
          -- Save state to settings
          hs.settings.set(config.settingsKey, state)
       end

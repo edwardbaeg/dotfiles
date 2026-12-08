@@ -1,6 +1,7 @@
 ---@type Constants
 local constants = require("common/constants")
 local hyperkey, allkey = constants.hyperkey, constants.allkey
+local toggleFeature = require("common/toggle_feature")
 
 local M = {}
 
@@ -60,8 +61,9 @@ local function updateMenubar()
       return
    end
    local override = getOverride()
-   local current = M.getBrowser()
-   menubar:setTitle("BR:" .. BROWSER_LABELS[current] .. (override and "*" or ""))
+   -- ✓ = default browser, ✗ = overridden
+   menubar:setTitle(toggleFeature.title("BD", override == nil))
+   menubar:setTooltip("Browser: " .. BROWSER_LABELS[M.getBrowser()])
 
    local menu = {
       {
