@@ -11,6 +11,23 @@ const snapshot = atom({ plugin: 'herdr-agents', key: 'snapshot' } as const, null
   shape: 'snapshot-1',
 })
 
+// Pane ids of the rows the person has opened.
+const expanded = atom({ plugin: 'herdr-agents', key: 'expanded' } as const, [], {
+  shape: 'expanded-1',
+})
+
+// Status groups the person has folded; blocked starts open like the rest.
+const collapsed = atom({ plugin: 'herdr-agents', key: 'collapsed' } as const, [], {
+  shape: 'collapsed-1',
+})
+
+const notice = atom({ plugin: 'herdr-agents', key: 'notice' } as const, null)
+
+// Same wording and order as the Tracker pane's hint.
+const HINT_FOCUSED = 'j/k g/G move · ⏎ open · space toggle · r refresh · q close'
+const HINT_UNFOCUSED = 'click or ctrl+x tab for keys'
+const FLASH_MS = 2_000
+
 const ORDER: AgentStatus[] = ['blocked', 'working', 'done', 'idle', 'unknown']
 
 const GLYPH: Record<AgentStatus, string> = {
@@ -52,11 +69,36 @@ async function herdr($: EngineInterface, args: string[]) {
   return JSON.parse(stdout).result
 }
 
-let isRefreshing = false
+// Module mirrors of what the pane last drew, read by the key hook, which has
+// 50 ms to answer and so can't wait on $.state.
+let navKeys: string[] = []
+let cursor: string | undefined
+let inflight: Promise<void> | undefined
+let flashToken = 0
 
-async function refresh($: EngineInterface) {
-  if (isRefreshing) return
-  isRefreshing = true
+const rowKey = (paneId: string) => `toggle-${paneId}`
+const sectionKey = (status: AgentStatus) => `section-${status}`
+const paneIdOf = (element?: string) => element?.match(/^(?:toggle|jump)-(.+)$/)?.[1]
+const sectionOf = (element?: string) => element?.match(/^section-(.+)$/)?.[1] as AgentStatus | undefined
+
+// Shares a poll already in flight, so a manual refresh waits for real data.
+function refresh($: EngineInterface) {
+  inflight ??= load($).finally(() => {
+    inflight = undefined
+  })
+  return inflight
+}
+
+async function manualRefresh($: EngineInterface) {
+  await refresh($)
+  const token = ++flashToken
+  await update($, notice, () => '✓ refreshed')
+  $.clock.after(FLASH_MS, () => {
+    if (token === flashToken) void update($, notice, () => null)
+  })
+}
+
+async function load($: EngineInterface) {
   try {
     const [agentList, workspaceList, tabList] = await Promise.all([
       herdr($, ['agent', 'list']),
@@ -90,11 +132,11 @@ async function refresh($: EngineInterface) {
       .map(({ workspaceRank: _, ...agent }) => agent)
 
     await update($, snapshot, () => ({ agents }))
+    const live = new Set(agents.map(a => a.paneId))
+    await update($, expanded, ids => (ids.every(id => live.has(id)) ? ids : ids.filter(id => live.has(id))))
   } catch (error) {
     // Keep the last list on screen; the pane shows the error under it.
     await update($, snapshot, prev => ({ agents: prev?.agents ?? [], error: String(error) }))
-  } finally {
-    isRefreshing = false
   }
 }
 
@@ -103,21 +145,88 @@ async function focusAgent($: EngineInterface, paneId: string) {
   void refresh($)
 }
 
-const openPane = ($: EngineInterface) => $.ui.open({ id: PANE, title: TITLE })
+async function toggleSection($: EngineInterface, status: AgentStatus) {
+  await update($, collapsed, list =>
+    list.includes(status) ? list.filter(s => s !== status) : [...list, status],
+  )
+}
+
+async function toggle($: EngineInterface, paneId: string) {
+  await update($, expanded, ids => (ids.includes(paneId) ? ids.filter(id => id !== paneId) : [...ids, paneId]))
+}
+
+// Only a person's own /pane-herdr takes the keyboard; the band row and
+// anything else opening the pane leaves focus at the prompt.
+const openPane = ($: EngineInterface, isFocused: boolean) =>
+  $.ui.open(isFocused ? { id: PANE, title: TITLE, focus: true } : { id: PANE, title: TITLE })
+
+function moveCursor($: EngineInterface, index: number) {
+  const key = navKeys[Math.max(0, Math.min(navKeys.length - 1, index))]
+  if (key) void $.ui.focus({ requestId: PANE, key })
+}
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
-    await $.command.register({ name: 'herdr', description: 'Show Herdr agents in a pane' })
+    await $.command.register({ name: 'pane-herdr', description: 'Show Herdr agents in a pane' })
     void refresh($)
     $.clock.every(POLL_MS, () => void refresh($))
     return started
   })
 
-  on('command.run', { command: 'herdr' }, async $ => {
-    await openPane($)
+  on('command.run', { command: 'pane-herdr' }, async $ => {
+    await openPane($, true)
     void refresh($)
     return { text: 'Herdr agents pane opened.' }
+  })
+
+  on('ui.focus', { requestId: PANE }, ($, e, next) => {
+    cursor = e.element
+    return next(e)
+  })
+
+  // Hotkeys can't do j/k (they need to know the row in focus), so every key
+  // is handled here, while the pane holds the keyboard.
+  on('ui.key', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
+    if (e.ctrl || e.meta) return next(e)
+    const key = e.shift && e.key.length === 1 ? e.key.toUpperCase() : e.key
+    const index = cursor ? navKeys.indexOf(paneIdOf(cursor) ? rowKey(paneIdOf(cursor)!) : cursor) : -1
+    const paneId = paneIdOf(cursor)
+    const section = sectionOf(cursor)
+
+    switch (key) {
+      case 'j':
+        moveCursor($, index + 1)
+        return {}
+      case 'k':
+        moveCursor($, index < 0 ? 0 : index - 1)
+        return {}
+      case 'g':
+        moveCursor($, 0)
+        return {}
+      case 'G':
+        moveCursor($, navKeys.length - 1)
+        return {}
+      case 'r':
+        void manualRefresh($)
+        return {}
+      case 'q':
+        void $.ui.close({ id: PANE })
+        return {}
+      case 'return':
+        if (section) void toggleSection($, section)
+        else if (paneId) void focusAgent($, paneId)
+        else return next(e)
+        return {}
+      case 'space':
+      case ' ':
+        if (section) void toggleSection($, section)
+        else if (paneId) void toggle($, paneId)
+        else return next(e)
+        return {}
+      default:
+        return next(e)
+    }
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -129,7 +238,7 @@ export const register: Register = on => {
     const noun = blocked.length === 1 ? 'agent' : 'agents'
     return (
       <Box flexDirection="row">
-        <Button key="herdr-blocked" plain onPress={() => void openPane($)}>
+        <Button key="herdr-blocked" plain onPress={() => void openPane($, false)}>
           <Text color="warning" bold>
             ▲ {blocked.length} {noun} blocked
           </Text>
@@ -148,6 +257,16 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const data = await read($, snapshot)
     const agents = data?.agents ?? []
+    const open = new Set(await read($, expanded))
+    const folded = new Set(await read($, collapsed))
+    const flash = await read($, notice)
+    const groups = ORDER.map(status => ({ status, agents: agents.filter(a => a.status === status) })).filter(
+      group => group.agents.length > 0,
+    )
+    navKeys = groups.flatMap(({ status, agents: list }) => [
+      sectionKey(status),
+      ...(folded.has(status) ? [] : list.map(a => rowKey(a.paneId))),
+    ])
 
     const counts = ORDER.map(status => [status, agents.filter(a => a.status === status).length] as const)
       .filter(([, n]) => n > 0)
@@ -160,44 +279,86 @@ export const register: Register = on => {
           <Text dimColor wrap="truncate-end">
             {counts || (data ? 'No agents' : 'Loading…')}
           </Text>
-          <Button key="refresh" plain hotkey="r" label="Refresh" onPress={() => void refresh($)} />
+          <Box flexDirection="row">
+            {flash && <Text color="success">{flash} </Text>}
+            <Button key="refresh" plain label="Refresh" onPress={() => void manualRefresh($)} />
+          </Box>
         </Box>
         {data?.error && (
           <Text color="error" wrap="truncate-end">
             {data.error}
           </Text>
         )}
-        {agents.map(agent => {
-          const isBlocked = agent.status === 'blocked'
-          const isQuiet = agent.status === 'idle' || agent.status === 'unknown'
+        {groups.map(({ status, agents: list }) => {
+          const isFolded = folded.has(status)
           return (
-            <Button key={agent.paneId} plain label={agent.name} onPress={() => void focusAgent($, agent.paneId)}>
-              <Box flexDirection="column">
-                <Box flexDirection="row">
-                  <Box flexShrink={1}>
-                    <Text
-                      color={COLOR[agent.status]}
-                      bold={isBlocked}
-                      dimColor={isQuiet}
-                      wrap="truncate-end"
-                    >
-                      {GLYPH[agent.status]} {agent.name}
-                      {agent.isFocused ? ' (focused)' : ''}
-                    </Text>
-                  </Box>
-                  <Text color={COLOR[agent.status]} bold={isBlocked} dimColor={isQuiet}>
-                    {' '}
-                    {isBlocked ? 'BLOCKED' : agent.status}
-                  </Text>
-                </Box>
-                <Text dimColor wrap="truncate-end">
-                  {'  '}
-                  {agent.workspace} › {agent.tab} · {agent.context}
+            <Box key={status} flexDirection="column">
+              <Button key={sectionKey(status)} plain label={status} onPress={() => void toggleSection($, status)}>
+                <Text color={COLOR[status]} bold>
+                  {isFolded ? `▸ ${status} (${list.length})` : `▾ ${status}`}
                 </Text>
-              </Box>
-            </Button>
+              </Button>
+              {!isFolded && (
+                <Box flexDirection="column" paddingLeft={1}>
+                  {list.map(agent => {
+                    const isBlocked = agent.status === 'blocked'
+                    const isQuiet = agent.status === 'idle' || agent.status === 'unknown'
+                    const isOpen = open.has(agent.paneId)
+                    return (
+                      <Box key={agent.paneId} flexDirection="column">
+                        <Button key={`toggle-${agent.paneId}`} plain label={agent.name} onPress={() => void toggle($, agent.paneId)}>
+                          <Box flexDirection="row">
+                            <Box flexShrink={1}>
+                              <Text
+                                color={COLOR[agent.status]}
+                                bold={isBlocked}
+                                dimColor={isQuiet}
+                                wrap="truncate-end"
+                              >
+                                {isOpen ? '▾' : '▸'} {GLYPH[agent.status]} {agent.name}
+                                {agent.isFocused ? ' (focused)' : ''}
+                              </Text>
+                            </Box>
+                            <Text color={COLOR[agent.status]} bold={isBlocked} dimColor={isQuiet}>
+                              {' '}
+                              {isBlocked ? 'BLOCKED' : agent.status}
+                            </Text>
+                          </Box>
+                        </Button>
+                        {isOpen && (
+                          <Box flexDirection="column" paddingLeft={4}>
+                            <Text dimColor wrap="truncate-end">
+                              {agent.workspace} › {agent.tab}
+                            </Text>
+                            <Box flexDirection="row">
+                              <Box flexShrink={1}>
+                                <Text dimColor wrap="truncate-end">
+                                  {agent.context}
+                                </Text>
+                              </Box>
+                              <Text> </Text>
+                              <Button
+                                key={`jump-${agent.paneId}`}
+                                plain
+                                label="Jump"
+                                onPress={() => void focusAgent($, agent.paneId)}
+                              />
+                            </Box>
+                          </Box>
+                        )}
+                      </Box>
+                    )
+                  })}
+                </Box>
+              )}
+            </Box>
           )
         })}
+        <Box marginTop={1}>
+          <Text dimColor wrap="wrap">
+            {e.props.isFocused ? HINT_FOCUSED : HINT_UNFOCUSED}
+          </Text>
+        </Box>
       </Box>
     )
   })

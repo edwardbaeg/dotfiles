@@ -15,6 +15,6 @@ export type Snapshot = { agents: Agent[]; error?: string }
 
 declare module 'claude-code' {
   interface PluginState {
-    'herdr-agents': { snapshot: Shaped<Snapshot | null> }
+    'herdr-agents': { snapshot: Shaped<Snapshot | null>; expanded: Shaped<string[]>; collapsed: Shaped<Agent['status'][]>; notice: string | null }
   }
 }
