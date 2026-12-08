@@ -6,3 +6,4 @@ mpv/watch_later
 .DS_Store
 __pycache__
 copy-default-pass.sh
+.playwright-mcp/
