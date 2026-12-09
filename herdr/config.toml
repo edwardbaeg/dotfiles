@@ -1,0 +1,23 @@
+onboarding = false
+
+[ui.sidebar.agents]
+rows = [["state_icon", "machine", "workspace", "tab"], ["terminal_title_stripped"], ["agent"]]
+
+[keys]
+prefix = "ctrl+a"
+# Cmd+G: Ghostty sends ESC g, which arrives as alt+g
+goto = ["prefix+g", "alt+g"]
+last_pane = "prefix+semicolon"
+
+[[keys.command]]
+key = "prefix+f"
+type = "popup"
+command = "zsh"
+width = "80%"
+height = "80%"
+
+[ui]
+status_indicators = "symbols"
+
+[ui.toast]
+delivery = "herdr"
