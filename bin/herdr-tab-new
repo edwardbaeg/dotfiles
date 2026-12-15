@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+# `herdr tab create` that puts the new tab right after the caller's tab instead of at the end.
+# Takes the same args and prints the same JSON. The move uses the socket API's tab.move,
+# which the CLI doesn't expose; if it fails the tab just stays at the end.
+import json
+import os
+import socket
+import subprocess
+import sys
+
+created = subprocess.run(["herdr", "tab", "create", *sys.argv[1:]], capture_output=True, text=True)
+sys.stdout.write(created.stdout)
+sys.stderr.write(created.stderr)
+if created.returncode != 0:
+    sys.exit(created.returncode)
+
+
+def call(method, params):
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.settimeout(5)
+        sock.connect(os.environ["HERDR_SOCKET_PATH"])
+        sock.sendall((json.dumps({"id": "herdr-tab-new", "method": method, "params": params}) + "\n").encode())
+        buf = b""
+        while b"\n" not in buf:
+            chunk = sock.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+    reply = json.loads(buf.split(b"\n")[0])
+    if "error" in reply:
+        raise RuntimeError(reply["error"])
+    return reply["result"]
+
+
+try:
+    caller_tab = os.environ.get("HERDR_TAB_ID")
+    new_tab = json.loads(created.stdout)["result"]["tab"]
+    if caller_tab:
+        order = [t["tab_id"] for t in call("tab.list", {"workspace_id": new_tab["workspace_id"]})["tabs"]]
+        # Caller in another workspace: nothing to sit next to
+        if caller_tab in order:
+            # insert_index counts positions before the moved tab is removed
+            call("tab.move", {"tab_id": new_tab["tab_id"], "insert_index": order.index(caller_tab) + 1})
+except Exception as err:
+    print(f"herdr-tab-new: left tab at the end, move failed: {err}", file=sys.stderr)

@@ -61,7 +61,7 @@ herdr notification show "Memory is tight" --body "$summary. $agent_name will han
 
 context="Memory is tight on this Mac: ${summary}. You are a Herdr lead (${agent_name}). Don't do the cleanup scan yourself or add it to your reply; hand it to a helper:
 - If herdr agent list shows a helper-mem-scan agent that is idle or done, send it the scan below with herdr agent prompt <name> (no --wait).
-- Otherwise start one in its own tab in your workspace: herdr tab create --workspace \"\$HERDR_WORKSPACE_ID\" --cwd \"\$PWD\" --label \"helper: helper-mem-scan\" --no-focus, then herdr agent start helper-mem-scan --kind claude --pane <root_pane_id>, then prompt it with the scan.
+- Otherwise start one in its own tab in your workspace: herdr-tab-new --workspace \"\$HERDR_WORKSPACE_ID\" --cwd \"\$PWD\" --label \"helper: helper-mem-scan\" --no-focus, then herdr agent start helper-mem-scan --kind claude --pane <root_pane_id>, then prompt it with the scan.
 Don't wait for it: the helper reports to the user in its own tab. In your reply, say at most one line about it, then carry on with the user's message.
 
 The scan to send the helper: list the 3-5 cleanups that would free the most memory, each with roughly how much it frees:
