@@ -8,6 +8,8 @@ prefix = "ctrl+a"
 # Cmd+G: Ghostty sends ESC g, which arrives as alt+g
 goto = ["prefix+g", "alt+g"]
 last_pane = "prefix+semicolon"
+# Cmd+1..9: Ghostty sends ESC <n>, which arrives as alt+<n>
+switch_tab = ["prefix+1..9", "alt+1..9"]
 
 [[keys.command]]
 key = "prefix+f"
