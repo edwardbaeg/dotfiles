@@ -7,6 +7,11 @@ Global instructions for any coding agent.
 - Variants like `.env.example` are fine to read
 - If a value from a `.env` is needed, ask the user, or have them run the command themselves
 
+## Running tests
+- Locally, run only the tests your change affects; leave the full suite to CI unless the user asks for it. A full run pegs every core and slows the other agents on this Mac
+- For Vitest: `npx vitest run --changed origin/master`, or `npx vitest related --run <files>`
+- Failures in tests your change doesn't touch, or ones that need local services, aren't yours to chase locally; CI covers them
+
 ## Testing worktree changes in the main checkout
 - When asked to let the user test a worktree's uncommitted changes in their main checkout, snapshot them as a detached commit; this creates no branch, moves no ref, and leaves the worktree untouched:
   ```sh
