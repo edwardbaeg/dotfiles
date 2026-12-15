@@ -1,0 +1,23 @@
+{
+  "$schema": "https://www.schemastore.org/claude-code-keybindings.json",
+  "$docs": "https://code.claude.com/docs/en/keybindings",
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+        "meta+a": "command:pane-herdr",
+        "meta+c": "command:board",
+        "ctrl+f a": "command:pane-herdr",
+        "ctrl+f c": "command:board",
+        "ctrl+f f": "abovePrompt:focus",
+        "ctrl+f e": "chat:externalEditor"
+      }
+    },
+    {
+      "context": "Pane",
+      "bindings": {
+        "ctrl+f f": "abovePrompt:leave"
+      }
+    }
+  ]
+}
