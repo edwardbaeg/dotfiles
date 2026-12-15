@@ -27,12 +27,18 @@ const LISTS: Record<string, unknown> = {
   'tab list': { tabs: [{ tab_id: 'w1:t2', label: 'ticket: eng-1' }] },
 }
 
-function engine(on: any) {
+function engine(on: any, here?: string) {
+  on('env.get', (_: unknown, e: { name: string }) => ({ value: e.name === 'HERDR_WORKSPACE_ID' ? here : undefined }))
   const clock = mock.clock(on)
   const ran: string[][] = []
   const opened: { id: string; focus?: true }[] = []
   on('command.register', (_: unknown, e: { name: string }) => ({ value: { command: e.name } }))
-  on('ui.open', (_: unknown, e: { id: string; focus?: true }) => (opened.push(e), { value: { isPlaced: true } }))
+  const open = new Set<string>()
+  on('ui.open', (_: unknown, e: { id: string; focus?: true }) => (opened.push(e), open.add(e.id), { value: { isPlaced: true } }))
+  on('ui.close', (_: unknown, e: { id: string }) => (open.delete(e.id), { value: undefined }))
+  on('ui.panes', () => ({
+    value: [...open].map(id => ({ id, title: 'Herdr agents', isShown: true, isFocused: false, isPlaced: true })),
+  }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
   on('process.run', (_: unknown, e: { argv: string[] }) => {
     ran.push(e.argv)
@@ -56,8 +62,8 @@ test('rows sort blocked first', async ($, on) => {
   await ui.unmount()
 })
 
-test('a row opens to its details and Jump focuses the agent', async ($, on) => {
-  const { ran, clock } = engine(on)
+test('a row opens to its details', async ($, on) => {
+  const { clock } = engine(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await clock.settle()
   const ui = await $.ui.mount(PANE)
@@ -66,8 +72,19 @@ test('a row opens to its details and Jump focuses the agent', async ($, on) => {
   await ui.press({ key: 'toggle-w1:p2' })
   expect(await ui.find({ type: 'Text', text: /ticket: eng-1/ })).toBeDefined()
 
+  await ui.unmount()
+})
+
+test('Jump focuses the agent without opening its row', async ($, on) => {
+  const { ran, clock } = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+
   await ui.press({ key: 'jump-w1:p2' })
   expect(ran).toContainEqual(['herdr', 'agent', 'focus', 'w1:p2'])
+  expect(await ui.find({ type: 'Text', text: /ticket: eng-1/ })).toBeUndefined()
+  await clock.settle()
   await ui.unmount()
 })
 
@@ -88,7 +105,7 @@ test('the hint shows keys only while the pane has focus', async ($, on) => {
   await clock.settle()
 
   const focused = await $.ui.mount(PANE)
-  expect(await focused.find({ type: 'Text', text: 'j/k g/G move · ⏎ open · space toggle · r refresh · q close' })).toBeDefined()
+  expect(await focused.find({ type: 'Text', text: 'j/k g/G move · ⏎ jump · space toggle · r refresh · q close' })).toBeDefined()
   await focused.unmount()
 
   const unfocused = await $.ui.mount({ ...PANE, props: { ...PANE.props, isFocused: false } })
@@ -130,4 +147,30 @@ test('/pane-herdr opens focused; the band row opens unfocused', async ($, on) =>
   await band.press({ key: 'herdr-blocked' })
   expect(opened.at(-1)?.focus).toBeUndefined()
   await band.unmount()
+})
+
+test("this workspace's agents lead in their own section", async ($, on) => {
+  const { clock } = engine(on, 'w1')
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: '▾ this workspace · repo' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /▾ blocked/ })).toBeUndefined()
+  await ui.press({ key: 'section-here' })
+  expect(await ui.find({ type: 'Text', text: '▸ this workspace · repo (3)' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('/pane-herdr toggles the pane', async ($, on) => {
+  const { clock, opened } = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+
+  expect((await $.command.run({ command: 'pane-herdr', args: '' } as any)).text).toBe('Herdr agents pane opened.')
+  expect((await $.command.run({ command: 'pane-herdr', args: '' } as any)).text).toBe('Herdr agents pane closed.')
+  expect((await $.command.run({ command: 'pane-herdr', args: '' } as any)).text).toBe('Herdr agents pane opened.')
+  expect(opened.length).toBe(2)
+  // Let the refresh each open starts finish before the test's engine goes away.
+  await clock.settle()
 })

@@ -1,14 +1,14 @@
 import { atom, read, update } from 'claude-code'
 import type { Color, EngineInterface, Register } from 'claude-code'
 
-import type { Agent, AgentStatus, Snapshot } from '../types'
+import type { Agent, AgentStatus, Section, Snapshot } from '../types'
 
 const PANE = 'herdr-agents'
 const TITLE = 'Herdr agents'
 const POLL_MS = 5_000
 
 const snapshot = atom({ plugin: 'herdr-agents', key: 'snapshot' } as const, null, {
-  shape: 'snapshot-1',
+  shape: 'snapshot-2',
 })
 
 // Pane ids of the rows the person has opened.
@@ -24,7 +24,7 @@ const collapsed = atom({ plugin: 'herdr-agents', key: 'collapsed' } as const, []
 const notice = atom({ plugin: 'herdr-agents', key: 'notice' } as const, null)
 
 // Same wording and order as the Tracker pane's hint.
-const HINT_FOCUSED = 'j/k g/G move · ⏎ open · space toggle · r refresh · q close'
+const HINT_FOCUSED = 'j/k g/G move · ⏎ jump · space toggle · r refresh · q close'
 const HINT_UNFOCUSED = 'click or ctrl+x tab for keys'
 const FLASH_MS = 2_000
 
@@ -77,9 +77,9 @@ let inflight: Promise<void> | undefined
 let flashToken = 0
 
 const rowKey = (paneId: string) => `toggle-${paneId}`
-const sectionKey = (status: AgentStatus) => `section-${status}`
+const sectionKey = (section: Section) => `section-${section}`
 const paneIdOf = (element?: string) => element?.match(/^(?:toggle|jump)-(.+)$/)?.[1]
-const sectionOf = (element?: string) => element?.match(/^section-(.+)$/)?.[1] as AgentStatus | undefined
+const sectionOf = (element?: string) => element?.match(/^section-(.+)$/)?.[1] as Section | undefined
 
 // Shares a poll already in flight, so a manual refresh waits for real data.
 function refresh($: EngineInterface) {
@@ -100,6 +100,8 @@ async function manualRefresh($: EngineInterface) {
 
 async function load($: EngineInterface) {
   try {
+    // Herdr sets this in every pane it manages, so it names the workspace this session runs in.
+    const here = await $.env.get('HERDR_WORKSPACE_ID')
     const [agentList, workspaceList, tabList] = await Promise.all([
       herdr($, ['agent', 'list']),
       herdr($, ['workspace', 'list']),
@@ -122,6 +124,7 @@ async function load($: EngineInterface) {
           tab: tabLabel.get(raw.tab_id) ?? raw.tab_id,
           context: ticketOf(name) ?? lastFolder(raw.cwd),
           isFocused: raw.focused === true,
+          isHere: raw.workspace_id === here,
         }
       })
       // Array sort is stable, so agents keep Herdr's order within a workspace.
@@ -131,12 +134,12 @@ async function load($: EngineInterface) {
       )
       .map(({ workspaceRank: _, ...agent }) => agent)
 
-    await update($, snapshot, () => ({ agents }))
+    await update($, snapshot, () => ({ agents, here: here ? (workspaceLabel.get(here) ?? here) : undefined }))
     const live = new Set(agents.map(a => a.paneId))
     await update($, expanded, ids => (ids.every(id => live.has(id)) ? ids : ids.filter(id => live.has(id))))
   } catch (error) {
     // Keep the last list on screen; the pane shows the error under it.
-    await update($, snapshot, prev => ({ agents: prev?.agents ?? [], error: String(error) }))
+    await update($, snapshot, prev => ({ agents: prev?.agents ?? [], here: prev?.here, error: String(error) }))
   }
 }
 
@@ -145,7 +148,7 @@ async function focusAgent($: EngineInterface, paneId: string) {
   void refresh($)
 }
 
-async function toggleSection($: EngineInterface, status: AgentStatus) {
+async function toggleSection($: EngineInterface, status: Section) {
   await update($, collapsed, list =>
     list.includes(status) ? list.filter(s => s !== status) : [...list, status],
   )
@@ -168,13 +171,19 @@ function moveCursor($: EngineInterface, index: number) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
-    await $.command.register({ name: 'pane-herdr', description: 'Show Herdr agents in a pane' })
+    // Opening a pane leaves the turn alone, so a hotkey needn't wait for it to end.
+    await $.command.register({ name: 'pane-herdr', description: 'Show Herdr agents in a pane', immediate: true })
     void refresh($)
     $.clock.every(POLL_MS, () => void refresh($))
     return started
   })
 
+  // Toggles like /board, so one hotkey both opens and closes it.
   on('command.run', { command: 'pane-herdr' }, async $ => {
+    if ((await $.ui.panes()).some(pane => pane.id === PANE)) {
+      await $.ui.close({ id: PANE })
+      return { text: 'Herdr agents pane closed.' }
+    }
     await openPane($, true)
     void refresh($)
     return { text: 'Herdr agents pane opened.' }
@@ -255,111 +264,130 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
-    const data = await read($, snapshot)
-    const agents = data?.agents ?? []
-    const open = new Set(await read($, expanded))
-    const folded = new Set(await read($, collapsed))
-    const flash = await read($, notice)
-    const groups = ORDER.map(status => ({ status, agents: agents.filter(a => a.status === status) })).filter(
-      group => group.agents.length > 0,
-    )
-    navKeys = groups.flatMap(({ status, agents: list }) => [
-      sectionKey(status),
-      ...(folded.has(status) ? [] : list.map(a => rowKey(a.paneId))),
-    ])
+    try {
+      const data = await read($, snapshot)
+      const agents = data?.agents ?? []
+      const open = new Set(await read($, expanded))
+      const folded = new Set(await read($, collapsed))
+      const flash = await read($, notice)
 
-    const counts = ORDER.map(status => [status, agents.filter(a => a.status === status).length] as const)
-      .filter(([, n]) => n > 0)
-      .map(([status, n]) => `${n} ${status}`)
-      .join(' · ')
+      // This workspace's agents lead in a section of their own; the rest keep their status groups.
+      const here = agents.filter(a => a.isHere)
+      const groups = ORDER.map(status => ({
+        status,
+        agents: agents.filter(a => !a.isHere && a.status === status),
+      })).filter(group => group.agents.length > 0)
+      const sections: { section: Section; agents: Agent[] }[] = [
+        ...(here.length > 0 ? [{ section: 'here' as const, agents: here }] : []),
+        ...groups.map(g => ({ section: g.status, agents: g.agents })),
+      ]
+      navKeys = sections.flatMap(({ section, agents: list }) => [
+        sectionKey(section),
+        ...(folded.has(section) ? [] : list.map(a => rowKey(a.paneId))),
+      ])
 
-    return (
-      <Box flexDirection="column">
-        <Box flexDirection="row" justifyContent="space-between">
-          <Text dimColor wrap="truncate-end">
-            {counts || (data ? 'No agents' : 'Loading…')}
-          </Text>
-          <Box flexDirection="row">
-            {flash && <Text color="success">{flash} </Text>}
-            <Button key="refresh" plain label="Refresh" onPress={() => void manualRefresh($)} />
-          </Box>
-        </Box>
-        {data?.error && (
-          <Text color="error" wrap="truncate-end">
-            {data.error}
-          </Text>
-        )}
-        {groups.map(({ status, agents: list }) => {
-          const isFolded = folded.has(status)
-          return (
-            <Box key={status} flexDirection="column">
-              <Button key={sectionKey(status)} plain label={status} onPress={() => void toggleSection($, status)}>
-                <Text color={COLOR[status]} bold>
-                  {isFolded ? `▸ ${status} (${list.length})` : `▾ ${status}`}
+      const counts = ORDER.map(status => [status, agents.filter(a => a.status === status).length] as const)
+        .filter(([, n]) => n > 0)
+        .map(([status, n]) => `${n} ${status}`)
+        .join(' · ')
+
+      const header = (section: Section, list: Agent[]) => {
+        const isFolded = folded.has(section)
+        const name = section === 'here' ? `this workspace · ${data?.here ?? ''}` : section
+        return (
+          <Button key={sectionKey(section)} plain label={name} onPress={() => void toggleSection($, section)}>
+            <Text color={section === 'here' ? 'claude' : COLOR[section]} bold>
+              {isFolded ? `▸ ${name} (${list.length})` : `▾ ${name}`}
+            </Text>
+          </Button>
+        )
+      }
+
+      const row = (agent: Agent) => {
+        const isBlocked = agent.status === 'blocked'
+        const isQuiet = agent.status === 'idle' || agent.status === 'unknown'
+        const isOpen = open.has(agent.paneId)
+        return (
+          <Box key={agent.paneId} flexDirection="column">
+            {/* The Button holds Text alone: older Claude Code builds refuse a Box inside one. */}
+            <Box flexDirection="row" justifyContent="space-between">
+              <Box flexDirection="row" flexShrink={1}>
+                <Box flexShrink={1}>
+                  <Button key={rowKey(agent.paneId)} plain label={agent.name} onPress={() => void toggle($, agent.paneId)}>
+                    <Text color={COLOR[agent.status]} bold={isBlocked} dimColor={isQuiet} wrap="truncate-end">
+                      {isOpen ? '▾' : '▸'} {GLYPH[agent.status]} {agent.name}
+                      {agent.isFocused ? ' (focused)' : ''}
+                    </Text>
+                  </Button>
+                </Box>
+                <Text color={COLOR[agent.status]} bold={isBlocked} dimColor={isQuiet}>
+                  {' '}
+                  {isBlocked ? 'BLOCKED' : agent.status}
                 </Text>
+              </Box>
+              <Text> </Text>
+              <Button key={`jump-${agent.paneId}`} plain label="Jump" onPress={() => void focusAgent($, agent.paneId)}>
+                <Text dimColor>jump ↗</Text>
               </Button>
-              {!isFolded && (
+            </Box>
+            {isOpen && (
+              <Box flexDirection="column" paddingLeft={4}>
+                <Text dimColor wrap="truncate-end">
+                  {agent.workspace} › {agent.tab}
+                </Text>
+                <Text dimColor wrap="truncate-end">
+                  {agent.context}
+                </Text>
+              </Box>
+            )}
+          </Box>
+        )
+      }
+
+      return (
+        <Box flexDirection="column">
+          <Box flexDirection="row" justifyContent="space-between">
+            <Text dimColor wrap="truncate-end">
+              {counts || (data ? 'No agents' : 'Loading…')}
+            </Text>
+            <Box flexDirection="row">
+              {flash && <Text color="success">{flash} </Text>}
+              <Button key="refresh" plain label="Refresh" onPress={() => void manualRefresh($)} />
+            </Box>
+          </Box>
+          {data?.error && (
+            <Text color="error" wrap="truncate-end">
+              {data.error}
+            </Text>
+          )}
+          {sections.map(({ section, agents: list }) => (
+            <Box
+              key={section}
+              flexDirection="column"
+              marginBottom={section === 'here' && groups.length > 0 ? 1 : 0}
+            >
+              {header(section, list)}
+              {!folded.has(section) && (
                 <Box flexDirection="column" paddingLeft={1}>
-                  {list.map(agent => {
-                    const isBlocked = agent.status === 'blocked'
-                    const isQuiet = agent.status === 'idle' || agent.status === 'unknown'
-                    const isOpen = open.has(agent.paneId)
-                    return (
-                      <Box key={agent.paneId} flexDirection="column">
-                        <Button key={`toggle-${agent.paneId}`} plain label={agent.name} onPress={() => void toggle($, agent.paneId)}>
-                          <Box flexDirection="row">
-                            <Box flexShrink={1}>
-                              <Text
-                                color={COLOR[agent.status]}
-                                bold={isBlocked}
-                                dimColor={isQuiet}
-                                wrap="truncate-end"
-                              >
-                                {isOpen ? '▾' : '▸'} {GLYPH[agent.status]} {agent.name}
-                                {agent.isFocused ? ' (focused)' : ''}
-                              </Text>
-                            </Box>
-                            <Text color={COLOR[agent.status]} bold={isBlocked} dimColor={isQuiet}>
-                              {' '}
-                              {isBlocked ? 'BLOCKED' : agent.status}
-                            </Text>
-                          </Box>
-                        </Button>
-                        {isOpen && (
-                          <Box flexDirection="column" paddingLeft={4}>
-                            <Text dimColor wrap="truncate-end">
-                              {agent.workspace} › {agent.tab}
-                            </Text>
-                            <Box flexDirection="row">
-                              <Box flexShrink={1}>
-                                <Text dimColor wrap="truncate-end">
-                                  {agent.context}
-                                </Text>
-                              </Box>
-                              <Text> </Text>
-                              <Button
-                                key={`jump-${agent.paneId}`}
-                                plain
-                                label="Jump"
-                                onPress={() => void focusAgent($, agent.paneId)}
-                              />
-                            </Box>
-                          </Box>
-                        )}
-                      </Box>
-                    )
-                  })}
+                  {list.map(row)}
                 </Box>
               )}
             </Box>
-          )
-        })}
-        <Box marginTop={1}>
-          <Text dimColor wrap="wrap">
-            {e.props.isFocused ? HINT_FOCUSED : HINT_UNFOCUSED}
-          </Text>
+          ))}
+          <Box marginTop={1}>
+            <Text dimColor wrap="wrap">
+              {e.props.isFocused ? HINT_FOCUSED : HINT_UNFOCUSED}
+            </Text>
+          </Box>
         </Box>
-      </Box>
-    )
+      )
+    } catch (error) {
+      // A blank pane hides what went wrong; show it instead.
+      return (
+        <Text color="error" wrap="wrap">
+          herdr-agents: {error instanceof Error ? error.stack ?? error.message : String(error)}
+        </Text>
+      )
+    }
   })
 }
