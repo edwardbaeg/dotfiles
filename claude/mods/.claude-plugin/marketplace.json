@@ -10,6 +10,11 @@
       "description": "Draws answers to Claude's questions on the user-prompt background"
     },
     {
+      "name": "question-highlight",
+      "source": "./question-highlight",
+      "description": "Highlight a reply's closing question so it stands out in the chat"
+    },
+    {
       "name": "herdr-agents",
       "source": "./herdr-agents",
       "description": "Pane listing Herdr agents by status, blocked first, with jump-to-agent; band row counting blocked agents"
