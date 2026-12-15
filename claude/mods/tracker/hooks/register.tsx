@@ -408,6 +408,8 @@ export const register: Register = on => {
       name: 'board',
       description: 'Open the tracker pane, optionally on a board',
       argumentHint: '[board]',
+      // Opening a pane leaves the turn alone, so a hotkey needn't wait for it to end.
+      immediate: true,
     })
     await refresh($)
     // No event tells this session about another session's writes, so poll the store.
