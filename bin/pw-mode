@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// Restart a Herdr Claude agent with a headed or headless Playwright browser,
+// keeping its name and conversation: /exit, set PLAYWRIGHT_MCP_CONFIG, claude --resume.
+// Usage: pw-mode <pane-id> <headed|headless> [--force]
+const { execFileSync } = require('node:child_process');
+const os = require('node:os');
+
+const CONFIGS = {
+  headless: `${os.homedir()}/.claude/playwright-mcp.json`,
+  headed: `${os.homedir()}/.claude/playwright-mcp-headed.json`,
+};
+
+function fail(message) {
+  console.error(`pw-mode: ${message}`);
+  process.exit(1);
+}
+
+function herdr(...args) {
+  return execFileSync('herdr', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+function agentIn(pane) {
+  try {
+    return JSON.parse(herdr('agent', 'get', pane)).result?.agent ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+const [pane, mode, ...rest] = process.argv.slice(2);
+if (!pane || !CONFIGS[mode]) fail('usage: pw-mode <pane-id> <headed|headless> [--force]');
+if (pane === process.env.HERDR_PANE_ID) fail('refusing to restart the agent running this command');
+
+const agent = agentIn(pane);
+if (!agent || agent.agent !== 'claude') fail(`no Claude agent in pane ${pane}`);
+const { name } = agent;
+const sessionId = agent.agent_session?.value;
+if (!name || !sessionId) fail(`agent in ${pane} has no name or session id`);
+if (agent.agent_status === 'working' && !rest.includes('--force')) {
+  fail(`${name} is working; wait for it to finish or pass --force`);
+}
+
+herdr('agent', 'prompt', pane, '/exit');
+const deadline = Date.now() + 30000;
+while (agentIn(pane)?.agent_session?.value === sessionId) {
+  if (Date.now() > deadline) fail(`${name} did not exit within 30s`);
+  sleep(1000);
+}
+sleep(1000);
+
+herdr('pane', 'run', pane, `export PLAYWRIGHT_MCP_CONFIG="${CONFIGS[mode]}"`);
+herdr('agent', 'start', name, '--kind', 'claude', '--pane', pane, '--timeout', '60000', '--', '--resume', sessionId);
+console.log(`${name} restarted ${mode} (same session; its browser reopens on the next browser step, so SAC needs qa-signin again)`);
