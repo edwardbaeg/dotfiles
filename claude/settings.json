@@ -15,7 +15,9 @@
     "deny": [
       "Read(**/.env)",
       "Read(~/.env)",
-      "Read(//**/.env)"
+      "Read(//**/.env)",
+      "Bash(op:*)",
+      "Bash(/opt/homebrew/bin/op:*)"
     ]
   },
   "hooks": {
