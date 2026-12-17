@@ -9,6 +9,7 @@
         "meta+c": "command:board",
         "ctrl+f a": "command:pane-herdr",
         "ctrl+f c": "command:board",
+        "ctrl+f p": "command:pr-refresh",
         "ctrl+f f": "abovePrompt:focus",
         "ctrl+f e": "chat:externalEditor"
       }
