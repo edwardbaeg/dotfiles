@@ -1,0 +1,383 @@
+#!/usr/bin/env node
+// Signs this folder's Playwright MCP browser in to a QA site. The login comes from
+// 1Password at run time (Touch ID) and is typed into the open sign-in form over the
+// Chrome DevTools protocol. It is never printed or written down.
+//
+// Usage: qa-signin <develop|staging|sac> [profile-dir]   (qa-signin-develop = qa-signin develop)
+// The profile dir defaults to the one @playwright/mcp uses for the current folder.
+// Its Chrome must run with --remote-debugging-port (see ~/.claude/playwright-mcp.json).
+// Exit codes: 0 signed in, 1 error, 2 no sign-in form open, 3 waiting for Edward's code.
+const { execFileSync } = require('node:child_process');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const DEVELOP = 'https://app.develop.nonprod.dispatch.io';
+const STAGING = 'https://app.staging.nonprod.dispatch.io';
+const SAC_HOME = 'https://advisorservices-uat.dev.schwab.tech/';
+const SAC_GATEWAY = 'https://sws-gateway.dev.schwab.tech/ui/host/';
+const VIP_ACCESS_SCRIPT = path.join(
+  os.homedir(),
+  'dev/dotfiles/applescripts/vip-access-copy.applescript'
+);
+
+const SITES = {
+  develop: {
+    item: 'dispatch-develop-qa',
+    vault: 'Private',
+    isForm: (url) => url.startsWith(`${DEVELOP}/login`),
+    isSignedIn: (url) => url.startsWith(DEVELOP),
+    howToOpen: `navigate to ${DEVELOP}/login first`,
+    username: 'input[name="username"]',
+    password: 'input[name="password"]',
+    submit: /^sign in$/i,
+  },
+  // Same sign-in form as develop, but a separate account.
+  staging: {
+    item: 'Dispatch - Staging - Super - Edward',
+    vault: 'Employee',
+    isForm: (url) => url.startsWith(`${STAGING}/login`),
+    isSignedIn: (url) => url.startsWith(STAGING),
+    howToOpen: `navigate to ${STAGING}/login first`,
+    username: 'input[name="username"]',
+    password: 'input[name="password"]',
+    submit: /^sign in$/i,
+  },
+  sac: {
+    item: 'SAC - Sandbox - Edward',
+    vault: 'Employee',
+    // The sign-in form is a gateway iframe on the advisor services home page.
+    isForm: (url) => url.startsWith(`${SAC_GATEWAY}#/login`),
+    isSignedIn: () => false,
+    howToOpen: `navigate to ${SAC_HOME} first; its sign-in form is on that page`,
+    username: '#loginIdInput',
+    password: '#passwordInput',
+    submit: /^log in$/i,
+  },
+};
+
+function fail(message, code = 1) {
+  console.error(`qa-signin: ${message}`);
+  process.exit(code);
+}
+
+function parseArgs() {
+  const args = process.argv.slice(2);
+  const invokedAs = path.basename(process.argv[1]);
+  const siteName = invokedAs === 'qa-signin-develop' ? 'develop' : args.shift();
+  const site = SITES[siteName];
+  if (!site) fail(`usage: qa-signin <${Object.keys(SITES).join('|')}> [profile-dir]`);
+  return { siteName, site, dir: args[0] };
+}
+
+function profileDir(explicit) {
+  if (explicit) return path.resolve(explicit);
+  // Mirrors how @playwright/mcp names its per-folder profile.
+  const hash = crypto
+    .createHash('sha256')
+    .update(process.cwd())
+    .digest('hex')
+    .slice(0, 7);
+  return path.join(
+    os.homedir(),
+    'Library/Caches/ms-playwright-mcp',
+    `mcp-chrome-${hash}`
+  );
+}
+
+function debuggingPort(dir) {
+  const file = path.join(dir, 'DevToolsActivePort');
+  if (!fs.existsSync(file)) {
+    fail(
+      `no debugging port for ${dir}. Is this folder's Playwright browser open, and was its Claude session started from a shell with PLAYWRIGHT_MCP_CONFIG set?`
+    );
+  }
+  return fs.readFileSync(file, 'utf8').split('\n')[0].trim();
+}
+
+async function listTargets(port) {
+  try {
+    return await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  } catch {
+    fail('the browser is not reachable; it may have closed');
+  }
+}
+
+function flattenFrames(tree, frames = []) {
+  const { frame } = tree;
+  frames.push({ id: frame.id, url: frame.url + (frame.urlFragment ?? '') });
+  for (const child of tree.childFrames ?? []) flattenFrames(child, frames);
+  return frames;
+}
+
+async function frames(page) {
+  const { frameTree } = await page.send('Page.getFrameTree');
+  return flattenFrames(frameTree);
+}
+
+// The form can be the page itself or a same-site iframe in it, so look through
+// every frame of every tab.
+async function findForm(port, site) {
+  const pages = (await listTargets(port)).filter((t) => t.type === 'page');
+  let signedIn = false;
+  for (const target of pages) {
+    const page = await connect(target.webSocketDebuggerUrl);
+    const form = (await frames(page)).find((f) => site.isForm(f.url));
+    if (form) return { page, frameId: form.id };
+    signedIn ||= site.isSignedIn(target.url);
+    page.close();
+  }
+  if (signedIn) fail('no sign-in form open; the browser looks signed in already', 2);
+  fail(`no sign-in form open; ${site.howToOpen}`, 2);
+}
+
+function credentials(site) {
+  let output;
+  try {
+    output = execFileSync(
+      'op',
+      [
+        'item', 'get', site.item,
+        '--vault', site.vault,
+        '--fields', 'label=username,label=password',
+        '--reveal',
+        '--format', 'json',
+      ],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 90_000 }
+    );
+  } catch (error) {
+    // op's own error line names the problem (locked, not found) and never holds a secret.
+    const reason = String(error.stderr ?? '').trim().split('\n').pop() || 'no answer (Touch ID declined or timed out?)';
+    fail(`1Password gave no login for "${site.item}": ${reason}`);
+  }
+  const fields = JSON.parse(output);
+  const value = (label) => fields.find((f) => f.label === label)?.value;
+  const username = value('username');
+  const password = value('password');
+  if (!username || !password) fail(`item "${site.item}" needs a username and a password`);
+  return { username, password };
+}
+
+async function connect(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = () => reject(new Error('cannot connect to the page'));
+  });
+  let nextId = 0;
+  const pending = new Map();
+  ws.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    const waiter = pending.get(message.id);
+    if (!waiter) return;
+    pending.delete(message.id);
+    if (message.error) waiter.reject(new Error(message.error.message));
+    else waiter.resolve(message.result);
+  };
+  return {
+    send(method, params = {}) {
+      const id = ++nextId;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
+    },
+    close: () => ws.close(),
+  };
+}
+
+// Only ever evaluate expressions whose results can't contain the login.
+async function evaluate(page, expression, contextId) {
+  const result = await page.send('Runtime.evaluate', {
+    expression,
+    contextId,
+    returnByValue: true,
+    awaitPromise: true,
+  });
+  if (result.exceptionDetails) throw new Error('a page script failed');
+  return result.result.value;
+}
+
+async function waitFor(check, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await check()) return true;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return false;
+}
+
+// Focus, select what's there, then insert text: the same input events a person
+// typing makes, so the form's change handlers run.
+async function typeInto(page, context, selector, text) {
+  const focused = await evaluate(
+    page,
+    `(() => {
+      const input = document.querySelector(${JSON.stringify(selector)});
+      if (!input) return false;
+      input.focus();
+      input.select();
+      return true;
+    })()`,
+    context
+  );
+  if (!focused) throw new Error(`no ${selector} field on the sign-in form`);
+  await page.send('Input.insertText', { text });
+}
+
+// Copies the current code from the VIP Access app through the clipboard, then puts
+// the clipboard back. Returns null when the app or its Accessibility access fails.
+function vipAccessCode() {
+  const run = (cmd, args, input) =>
+    execFileSync(cmd, args, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], timeout: 15_000 });
+  let saved = '';
+  try {
+    saved = run('pbpaste', []);
+    run('osascript', [VIP_ACCESS_SCRIPT]);
+    execFileSync('sleep', ['0.5']);
+    const code = run('pbpaste', []).trim();
+    return /^\d{6}$/.test(code) ? code : null;
+  } catch {
+    return null;
+  } finally {
+    try {
+      run('pbcopy', [], saved);
+    } catch {}
+  }
+}
+
+async function frameContext(page, frameId) {
+  const { executionContextId } = await page.send('Page.createIsolatedWorld', {
+    frameId,
+    worldName: 'qa-signin',
+  });
+  return executionContextId;
+}
+
+async function findFrameWith(page, selector, timeoutMs) {
+  let found = null;
+  await waitFor(async () => {
+    for (const frame of await frames(page)) {
+      const context = await frameContext(page, frame.id).catch(() => null);
+      if (!context) continue;
+      const has = await evaluate(page, `!!document.querySelector(${JSON.stringify(selector)})`, context).catch(() => false);
+      if (has) {
+        found = { frameId: frame.id, context };
+        return true;
+      }
+    }
+    return false;
+  }, timeoutMs);
+  return found;
+}
+
+// SAC asks for a VIP Access security code after the password.
+async function enterSecurityCode(page) {
+  const form = await findFrameWith(page, '#placeholderCode', 15_000);
+  if (!form) return 'no security code page appeared';
+  const code = vipAccessCode();
+  if (!code) return 'could not copy a code from the VIP Access app';
+  await typeInto(page, form.context, '#placeholderCode', code);
+  const clicked = await clickButton(page, form.frameId, form.context, /^(continue|submit|verify|log ?in|next)$/i).then(
+    () => true,
+    () => false
+  );
+  if (!clicked) {
+    for (const type of ['keyDown', 'keyUp']) {
+      await page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+    }
+  }
+  const left = await waitFor(
+    async () => (await frames(page)).every((f) => !f.url.startsWith(SAC_GATEWAY)),
+    30_000
+  );
+  return left ? null : 'still on the security code page after submitting';
+}
+
+// Clicks at the button's spot on screen, offset by the iframe it sits in.
+async function clickButton(page, frameId, context, label) {
+  const point = await evaluate(
+    page,
+    `(() => {
+      const button = [...document.querySelectorAll('button, input[type=submit]')]
+        .find((b) => ${label}.test((b.innerText || b.value || '').trim()));
+      if (!button) return null;
+      button.scrollIntoView({ block: 'center' });
+      const r = button.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`,
+    context
+  );
+  if (!point) throw new Error('no submit button on the sign-in form');
+  const owner = await page.send('DOM.getFrameOwner', { frameId }).catch(() => null);
+  if (owner) {
+    const { model } = await page.send('DOM.getBoxModel', { backendNodeId: owner.backendNodeId });
+    point.x += model.content[0];
+    point.y += model.content[1];
+  }
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+    await page.send('Input.dispatchMouseEvent', {
+      type,
+      ...point,
+      button: 'left',
+      clickCount: 1,
+    });
+  }
+}
+
+async function alertText(page, context) {
+  return evaluate(
+    page,
+    `[...document.querySelectorAll('[role="alert"], .error, .alert')]
+      .map((a) => a.innerText.trim()).filter(Boolean).join(' | ').slice(0, 200)`,
+    context
+  ).catch(() => '');
+}
+
+async function main() {
+  const { siteName, site, dir } = parseArgs();
+  const port = debuggingPort(profileDir(dir));
+  const { page, frameId } = await findForm(port, site);
+  try {
+    await page.send('DOM.enable');
+    const context = await frameContext(page, frameId);
+    const ready = await waitFor(
+      () => evaluate(page, `!!document.querySelector(${JSON.stringify(site.password)})`, context),
+      15_000
+    );
+    if (!ready) throw new Error('the sign-in form did not appear');
+
+    // Ask 1Password only once there's a form to fill, so Touch ID comes up
+    // exactly when a sign-in happens.
+    let login = credentials(site);
+    await typeInto(page, context, site.username, login.username);
+    await typeInto(page, context, site.password, login.password);
+    login = null;
+    await clickButton(page, frameId, context, site.submit);
+
+    const left = await waitFor(
+      async () => !(await frames(page)).some((f) => site.isForm(f.url)),
+      30_000
+    );
+    if (!left) {
+      const alert = await alertText(page, context);
+      throw new Error(`still on the sign-in form${alert ? `: ${alert}` : ''}`);
+    }
+    if (siteName !== 'sac') {
+      console.log(`signed in to ${siteName}`);
+      return;
+    }
+    const problem = await enterSecurityCode(page);
+    if (!problem) {
+      console.log('signed in to SAC');
+      return;
+    }
+    console.log(`password accepted, but ${problem}; Edward must enter the security code in the browser`);
+    process.exitCode = 3;
+  } finally {
+    page.close();
+  }
+}
+
+main().catch((error) => fail(error.message));

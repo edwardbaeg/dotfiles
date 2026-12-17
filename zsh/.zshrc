@@ -59,6 +59,9 @@ export PATH="$PATH:$HOME/.local/bin"
 # source ~/.env if it exists
 [ -f "$HOME/.env" ] && source "$HOME/.env"
 
+# start claude sessions with playwright debugging port for QA testing
+export PLAYWRIGHT_MCP_CONFIG="$HOME/.claude/playwright-mcp.json"
+
 # -- Claude Code ---------------------------------------------------------------
 # Claude Code runs this file once per session (CLAUDECODE=1) and replays a snapshot of the result
 # before every Bash tool command. The prompt, plugins, aliases and fzf below are interactive-only,
