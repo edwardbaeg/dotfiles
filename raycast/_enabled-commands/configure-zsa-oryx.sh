@@ -14,8 +14,8 @@
 # @raycast.authorURL https://raycast.com/dwrdbg
 
 open_browser() {
-	if open -Ra "Arc" 2>/dev/null; then
-		open -a "Arc" "$1"
+	if open -Ra "Dia" 2>/dev/null; then
+		open -a "Dia" "$1"
 	else
 		open "$1"
 	fi

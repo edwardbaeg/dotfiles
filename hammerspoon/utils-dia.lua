@@ -16,26 +16,31 @@ local PROFILE_6 = "6"
 local assignAppHotKey
 
 ---@param profileIndex string
-local function setArcProfile(profileIndex)
-   hs.eventtap.keyStroke({ "ctrl" }, profileIndex)
-   hs.timer.doAfter(0.05, function()
-      hs.eventtap.keyStroke({ "ctrl" }, profileIndex)
-   end)
-   -- hs.timer.doAfter(0.1, function()
-   --    hs.eventtap.keyStroke({ "ctrl" }, profileIndex)
-   -- end)
+local function setDiaProfile(profileIndex)
+   -- AppleScript rather than a keystroke, so it can't land in another app while Dia is still coming forward
+   local ok = hs.osascript.applescript(string.format(
+      [[
+         tell application "Dia"
+            if (count of windows) > 0 then focus profile %d of front window
+         end tell
+      ]],
+      tonumber(profileIndex)
+   ))
+   if not ok then
+      hs.alert("Couldn't switch Dia to profile " .. profileIndex)
+   end
 end
 
----@alias Browser "zen"|"arcPersonal"|"arcWork"|"arc6"
+---@alias Browser "zen"|"diaPersonal"|"diaWork"|"dia6"
 
 ---@type table<Browser, string>
 local BROWSER_LABELS = {
    zen = "Zen",
-   arcPersonal = "Arc Personal",
-   arcWork = "Arc Work",
-   arc6 = "Arc #6",
+   diaPersonal = "Dia Personal",
+   diaWork = "Dia Work",
+   dia6 = "Dia #6",
 }
-local BROWSER_ORDER = { "zen", "arcPersonal", "arcWork", "arc6" }
+local BROWSER_ORDER = { "zen", "diaPersonal", "diaWork", "dia6" }
 
 -- Stored with the PID so the override survives config reloads but not a Hammerspoon restart
 local SETTINGS_KEY = "browserOverride"
@@ -51,7 +56,7 @@ end
 
 ---@return Browser
 function M.getBrowser()
-   return getOverride() or (constants.isPersonal and "zen" or "arcWork")
+   return getOverride() or (constants.isPersonal and "zen" or "diaWork")
 end
 
 local menubar = hs.menubar.new()
@@ -86,49 +91,49 @@ local function updateMenubar()
    menubar:setMenu(menu)
 end
 
-local function setupArcHotkeys()
+local function setupBrowserHotkeys()
    -- Changing the browser can fire before setup() has received the hotkey binder
    if not assignAppHotKey then
       return
    end
 
-   -- Clear existing Arc hotkeys
+   -- Clear existing browser hotkeys
    hs.hotkey.disableAll(hyperkey, BROWSER_KEY)
    hs.hotkey.disableAll(allkey, BROWSER_KEY)
 
    local setPersonal = function()
-      setArcProfile(PERSONAL_PROFILE)
+      setDiaProfile(PERSONAL_PROFILE)
    end
    local setWork = function()
-      setArcProfile(WORK_PROFILE)
+      setDiaProfile(WORK_PROFILE)
    end
    local setProfile6 = function()
-      setArcProfile(PROFILE_6)
+      setDiaProfile(PROFILE_6)
    end
 
    local browser = M.getBrowser()
    if browser == "zen" then
       assignAppHotKey(hyperkey, BROWSER_KEY, "Zen")
       assignAppHotKey(allkey, BROWSER_KEY, "Zen")
-   elseif browser == "arc6" then
-      assignAppHotKey(hyperkey, BROWSER_KEY, "Arc", setProfile6)
-      assignAppHotKey(allkey, BROWSER_KEY, "Arc", setWork)
-   elseif browser == "arcPersonal" then
-      assignAppHotKey(hyperkey, BROWSER_KEY, "Arc", setPersonal)
-      assignAppHotKey(allkey, BROWSER_KEY, "Arc", setWork)
+   elseif browser == "dia6" then
+      assignAppHotKey(hyperkey, BROWSER_KEY, "Dia", setProfile6)
+      assignAppHotKey(allkey, BROWSER_KEY, "Dia", setWork)
+   elseif browser == "diaPersonal" then
+      assignAppHotKey(hyperkey, BROWSER_KEY, "Dia", setPersonal)
+      assignAppHotKey(allkey, BROWSER_KEY, "Dia", setWork)
    else
-      assignAppHotKey(hyperkey, BROWSER_KEY, "Arc", setWork)
+      assignAppHotKey(hyperkey, BROWSER_KEY, "Dia", setWork)
       assignAppHotKey(allkey, BROWSER_KEY, "Zen")
    end
 end
 
--- Choosy lists apps rather than profiles, so every Arc profile maps to Arc
+-- Choosy lists apps rather than profiles, so every Dia profile maps to Dia
 ---@type table<Browser, string>
 local CHOOSY_APPS = {
    zen = "Zen",
-   arcPersonal = "Arc",
-   arcWork = "Arc",
-   arc5 = "Arc",
+   diaPersonal = "Dia",
+   diaWork = "Dia",
+   dia6 = "Dia",
 }
 local CHOOSY_SCRIPT = os.getenv("HOME") .. "/bin/choosy-default.sh"
 
@@ -161,7 +166,7 @@ function M.setBrowser(browser)
       hs.settings.set(SETTINGS_KEY, { browser = browser, pid = hs.processInfo.processID })
    end
    updateMenubar()
-   setupArcHotkeys()
+   setupBrowserHotkeys()
    choosySync:start()
    hs.alert("Browser: " .. BROWSER_LABELS[M.getBrowser()] .. (browser == nil and " (default)" or ""))
 end
@@ -193,9 +198,9 @@ function M.setup(hotKeyBinder)
    assignAppHotKey = hotKeyBinder
 
    updateMenubar()
-   setupArcHotkeys()
+   setupBrowserHotkeys()
 
-   -- usage: hammerspoon://browser?name=zen|arcPersonal|arcWork|arc6|default
+   -- usage: hammerspoon://browser?name=zen|diaPersonal|diaWork|dia6|default
    hs.urlevent.bind("browser", function(_name, params)
       local name = params and params.name
       if name == "default" then
@@ -207,26 +212,26 @@ function M.setup(hotKeyBinder)
       end
    end)
 
-   -- usage: hammerspoon://arcPersonal
-   hs.urlevent.bind("arcPersonal", function()
-      local success = hs.application.launchOrFocus("Arc")
+   -- usage: hammerspoon://diaPersonal
+   hs.urlevent.bind("diaPersonal", function()
+      local success = hs.application.launchOrFocus("Dia")
       if success then
-         setArcProfile(PERSONAL_PROFILE)
+         setDiaProfile(PERSONAL_PROFILE)
       end
    end)
 
-   -- usage: hammerspoon://arcWork
-   hs.urlevent.bind("arcWork", function()
-      local success = hs.application.launchOrFocus("Arc")
+   -- usage: hammerspoon://diaWork
+   hs.urlevent.bind("diaWork", function()
+      local success = hs.application.launchOrFocus("Dia")
       if success then
-         setArcProfile(WORK_PROFILE)
+         setDiaProfile(WORK_PROFILE)
       end
    end)
 
-   hs.urlevent.bind("arc", function(_name, params)
-      local success = hs.application.launchOrFocus("Arc")
+   hs.urlevent.bind("dia", function(_name, params)
+      local success = hs.application.launchOrFocus("Dia")
       if success and params.profile ~= nil and params.profile ~= "" then
-         setArcProfile(params.profile)
+         setDiaProfile(params.profile)
       end
    end)
 end

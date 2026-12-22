@@ -1,6 +1,6 @@
 local config = require("modals.config")
 local registry = require("common.feature_registry")
-local arc = require("utils-arc")
+local dia = require("utils-dia")
 
 ---@type SimpleModalItem[]
 return {
@@ -37,10 +37,10 @@ return {
       type = "custom",
       "P",
       function()
-         return "Browser: " .. arc.getBrowserLabel(arc.getBrowser())
+         return "Browser: " .. dia.getBrowserLabel(dia.getBrowser())
       end,
       function()
-         arc.cycleBrowser()
+         dia.cycleBrowser()
       end,
    },
    {

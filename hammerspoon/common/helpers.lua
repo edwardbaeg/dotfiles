@@ -42,13 +42,22 @@ function M.restoreAppFocus(callback)
    currentApp:activate()
 end
 
-function M.switchArcToWorkTab(tabIndex)
-   hs.application.launchOrFocus("Arc")
+local DIA_WORK_PROFILE = 4
+
+function M.switchDiaToWorkTab(tabIndex)
+   hs.application.launchOrFocus("Dia")
 
    -- Wait for operations to complete
    hs.timer.usleep(100000) -- 0.1s
 
-   hs.eventtap.keyStroke({ "ctrl" }, "4") -- switch to work
+   hs.osascript.applescript(string.format(
+      [[
+         tell application "Dia"
+            if (count of windows) > 0 then focus profile %d of front window
+         end tell
+      ]],
+      DIA_WORK_PROFILE
+   ))
    hs.eventtap.keyStroke({ "cmd" }, tostring(tabIndex)) -- switch to tab
 end
 

@@ -3,32 +3,32 @@ local helpers = require("common.helpers")
 ---@type SimpleModalItem[]
 return {
    "--Browser--",
-   { type = "app", "A", "Arc", "Arc" },
+   { type = "app", "D", "Dia", "Dia" },
    { type = "app", "Z", "Zen", "zen" },
    { type = "app", "S", "Safari", "Safari" },
    "",
    {
       type = "custom",
       "1",
-      "Arc Work Tab 1",
+      "Dia Work Tab 1",
       function()
-         helpers.switchArcToWorkTab(1)
+         helpers.switchDiaToWorkTab(1)
       end,
    },
    {
       type = "custom",
       "2",
-      "Arc Work Tab 2",
+      "Dia Work Tab 2",
       function()
-         helpers.switchArcToWorkTab(2)
+         helpers.switchDiaToWorkTab(2)
       end,
    },
    {
       type = "custom",
       "3",
-      "Arc Work Tab 3",
+      "Dia Work Tab 3",
       function()
-         helpers.switchArcToWorkTab(3)
+         helpers.switchDiaToWorkTab(3)
       end,
    },
    {

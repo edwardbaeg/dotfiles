@@ -1,6 +1,6 @@
 local config = require("modals.config")
 local helpers = require("common.helpers")
-local arc = require("utils-arc")
+local dia = require("utils-dia")
 
 ---@type SimpleModalItem[]
 return {
@@ -17,7 +17,7 @@ return {
       "O",
       "Todoist",
       function()
-         if arc.getBrowser() ~= "arcWork" then
+         if dia.getBrowser() ~= "diaWork" then
             hs.application.launchOrFocus("Todoist")
          else
             hs.urlevent.openURL("todoist://project?id=work-6fhMfJp63x2pVhjX")
@@ -30,10 +30,10 @@ return {
    {
       type = "custom",
       "3",
-      "Arc Work Tab 3",
+      "Dia Work Tab 3",
       function()
          helpers.restoreAppFocus(function()
-            helpers.switchArcToWorkTab(3)
+            helpers.switchDiaToWorkTab(3)
          end)
       end,
    },

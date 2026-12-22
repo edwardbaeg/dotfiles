@@ -16,10 +16,10 @@
 
 ACTIONS_URL="https://github.com/oneadvisory/frontend/actions"
 
-# Prefer Arc, since work accounts live in its Spaces; fall back to the default browser
+# Prefer Dia, since work accounts live in its profiles; fall back to the default browser
 open_browser() {
-	if open -Ra "Arc" 2>/dev/null; then # -Ra probes for Arc without launching it
-		open -a "Arc" "$1"
+	if open -Ra "Dia" 2>/dev/null; then # -Ra probes for Dia without launching it
+		open -a "Dia" "$1"
 	else
 		open "$1"
 	fi

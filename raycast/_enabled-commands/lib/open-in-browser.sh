@@ -46,9 +46,4 @@ else
 	url="https://www.google.com/search?q=$(urlencode "$input")"
 fi
 
-# Arc opens this in a Little Arc popup. To force a tab in the main window instead:
-#   osascript -e "tell application \"Arc\" to tell front window to make new tab with properties {URL:\"$url\"}" >/dev/null
-#   open -a Arc
-# (>/dev/null stops silent mode showing the returned tab as a HUD; open -a focuses
-# Arc because AppleScript's activate is refused from the background)
 open -a "$app" "$url"

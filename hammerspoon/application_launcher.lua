@@ -1,7 +1,7 @@
 ---@type Constants
 local constants = require("common/constants")
 local hyperkey, allkey = constants.hyperkey, constants.allkey
-local arc = require("utils-arc")
+local dia = require("utils-dia")
 
 local M = {}
 
@@ -90,7 +90,7 @@ function Main()
       end
    end
 
-   arc.setup(assignAppHotKey)
+   dia.setup(assignAppHotKey)
 
    hs.hotkey.bind(hyperkey, "0", function()
       hs.alert("Deprecated. Use <enter>")
