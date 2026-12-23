@@ -262,26 +262,12 @@ brew install --cask logi-options+
   - Scroll wheel: standard direction, SmartShift on (ratchet, sensitivity 83%)
   - Thumb wheel: natural direction, smooth scrolling on
 
-### Zen browser mods
+### Browser
 
-Mods are managed with [Sine](https://github.com/CosmoCreeper/Sine). Download `sine-osx-arm64` from the [releases page](https://github.com/CosmoCreeper/Sine/releases/latest), then:
+[Zen](https://zen-browser.app/download/), with mods managed by [Sine](https://github.com/CosmoCreeper/Sine). Follow its [install guide](https://github.com/CosmoCreeper/Sine#steps-for-automatic-installation); on macOS the installer has to be unquarantined (`xattr`) and your terminal needs Full Disk Access (System Settings -> Privacy & Security).
 
-- Give your terminal Full Disk Access (System Settings -> Privacy & Security -> Full Disk Access), required by the installer
-- Run in the download folder; macOS quarantines the downloaded installer, so it has to be unquarantined before it will run
-
-```
-xattr -d com.apple.quarantine ./sine-osx-arm64
-chmod +x ./sine-osx-arm64
-sudo codesign --force --deep --sign - sine-osx-arm64
-./sine-osx-arm64
-```
-
-- Restart Zen; mods are managed from its settings
-
-Installed mods:
-
-- [Better Find Bar](https://github.com/EdgarLimaDev/ff-better-findbar) (v1.7.1): floating find bar with theme match and customization
-- [zen-ghost-tabs](https://github.com/Seismix/zen-ghost-tabs) (v1.0.0): makes unloaded tabs and tab folders easier to notice (not in the Sine marketplace)
+- [Better Find Bar](https://github.com/EdgarLimaDev/ff-better-findbar): floating find bar
+- [zen-ghost-tabs](https://github.com/Seismix/zen-ghost-tabs): makes unloaded tabs easier to notice
 
 ### Configure git for github
 
