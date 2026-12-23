@@ -234,6 +234,34 @@ Keyboard layers (0-index), global keyboard bindings are managed through ZSA Oryx
   - `cmd` + `ctrl` + `hjkl mnbv`: move, resize
   - `cmd` + `ctrl` + `shift` + `hjkl`, change display
 
+### Mouse
+
+Logitech Options+ for the MX Master 3S. Settings can't be exported to a file (only backed up to a Logi account), so they're listed here. To refresh this list, see [logi-options.md](logi-options.md)
+
+```
+brew install --cask logi-options+
+```
+
+- Buttons
+  - Middle button: middle click
+  - Back / forward: back / forward
+  - Thumb wheel: horizontal scroll
+- Gesture button (thumb rest): media controls
+  - click: play/pause
+  - up / down: volume
+  - left / right: previous / next track
+- Mode shift button (below the wheel): custom gestures
+  - click: middle click
+  - up: Mission Control
+  - down: App Exposé
+  - left / right: desktop right / left
+- App profiles
+  - Slack: back / forward -> `cmd` + `[` / `cmd` + `]`
+- Point and scroll
+  - Pointer speed: 83%
+  - Scroll wheel: standard direction, SmartShift on (ratchet, sensitivity 83%)
+  - Thumb wheel: natural direction, smooth scrolling on
+
 ### Configure git for github
 
 - Create ssh key for git (press enter for default file location)
