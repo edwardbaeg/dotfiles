@@ -7,6 +7,10 @@ Global instructions for any coding agent.
 - Variants like `.env.example` are fine to read
 - If a value from a `.env` is needed, ask the user, or have them run the command themselves
 
+## Links to local files
+- When pointing the user at a local file to open (screenshot, report, PDF), write a markdown link with an absolute file URL, e.g. `[shot.png](file:///abs/path/shot.png)`, encoding spaces as `%20`; not a bare path or `file://` URL
+- Claude Code shows it as the short label, which the user Ctrl-clicks in Herdr; a long bare path wraps onto two lines and opens cut off
+
 ## Running tests
 - Locally, run only the tests your change affects; leave the full suite to CI unless the user asks for it. A full run pegs every core and slows the other agents on this Mac
 - For Vitest: `npx vitest run --changed origin/master`, or `npx vitest related --run <files>`
