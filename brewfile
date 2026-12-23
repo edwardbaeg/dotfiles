@@ -21,11 +21,15 @@ brew "tmuxp" # tmux session manager
 brew "witr" # why is this running
 brew "yazi" # file finder
 brew "zoxide" # better cd
-cask "thaw" # menubar manager
 
-# Casks
+# Casks: updated by brew upgrade
+cask "1password-cli" # 1password cli
 cask "android-platform-tools" # adb; required by scrcpy
 cask "font-0xproto" # font for ghostty and kitty
+cask "homebrew-app" # homebrew gui
+
+# Casks: self-updating, so brew upgrade skips them without --greedy-auto-updates
+cask "thaw" # menubar manager
 
 tap "FelixKratz/formulae" # required for janky borders
 brew "felixkratz/formulae/borders", trusted: true # colored borders for active windows
