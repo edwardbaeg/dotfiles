@@ -7,6 +7,7 @@ return {
       config = function()
          require("peek").setup({
             auto_load = true,
+            theme = "light",
          })
          vim.api.nvim_create_user_command("PreviewPeekOpen", require("peek").open, {})
          vim.api.nvim_create_user_command("PreviewPeekClose", require("peek").close, {})
