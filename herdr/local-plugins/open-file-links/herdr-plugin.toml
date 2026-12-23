@@ -1,0 +1,19 @@
+id = "open-file-links"
+name = "Open file links"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+platforms = ["macos"]
+
+# With mouse capture on, Herdr doesn't pass OSC 8 links to Ghostty and opens only
+# http(s) links itself, so Ctrl-clicked file:// links need a handler.
+[[actions]]
+id = "open"
+title = "Open file link"
+contexts = ["pane"]
+command = ["/bin/sh", "-c", "exec /usr/bin/open \"$HERDR_PLUGIN_CLICKED_URL\""]
+
+[[link_handlers]]
+id = "file"
+title = "Open file:// link"
+pattern = "^file://"
+action = "open"
