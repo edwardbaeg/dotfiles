@@ -6,7 +6,7 @@ options=(
   style=round
   width=10.0
   hidpi=off
-  active_color=0xffffffff # white
+  active_color=0xff3b82f6 # blue
   inactive_color=0xff2d3139 # dark grey
 )
 
