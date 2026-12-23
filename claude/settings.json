@@ -108,7 +108,8 @@
     "question-highlight@dotfiles-mods": true,
     "shortcuts@dotfiles-mods": true,
     "ticket-band@dotfiles-mods": true,
-    "tracker@dotfiles-mods": true
+    "tracker@dotfiles-mods": true,
+    "file-link-hint@dotfiles-mods": true
   },
   "extraKnownMarketplaces": {
     "openai-codex": {

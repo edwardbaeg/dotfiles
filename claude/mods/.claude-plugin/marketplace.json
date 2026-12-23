@@ -33,6 +33,11 @@
       "name": "tracker",
       "source": "./tracker",
       "description": "Shared boards of status-tracked items (QA matrices, to-dos, pre-PR checklists) with a pane and a tool agents fill in"
+    },
+    {
+      "name": "file-link-hint",
+      "source": "./file-link-hint",
+      "description": "Mark file:// links in replies with ⌃, since Herdr opens them on Ctrl-click"
     }
   ]
 }

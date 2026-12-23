@@ -1,0 +1,1 @@
+{ "name": "file-link-hint", "version": "0.1.0", "description": "Mark file:// links in replies with ⌃, since Herdr opens them on Ctrl-click" }
