@@ -7,8 +7,8 @@
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=mail.google.com
 // @grant        none
 // @run-at       document-idle
-// @updateURL    https://raw.githubusercontent.com/edwardbaeg/dotfiles/main/browser/userscripts/gmail-unsubscribe.user.js
-// @downloadURL  https://raw.githubusercontent.com/edwardbaeg/dotfiles/main/browser/userscripts/gmail-unsubscribe.user.js
+// @updateURL    https://raw.githubusercontent.com/edwardbaeg/dotfiles/master/browser/userscripts/gmail-unsubscribe.user.js
+// @downloadURL  https://raw.githubusercontent.com/edwardbaeg/dotfiles/master/browser/userscripts/gmail-unsubscribe.user.js
 // ==/UserScript==
 
 (function main() {
