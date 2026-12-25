@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail stuffs
 // @namespace    http://tampermonkey.net/
-// @version      2024-08-25
+// @version      2026.12.25
 // @description  try to take over the world!
 // @author       You
 // @match        https://mail.google.com/mail/u/0/*
@@ -28,7 +28,6 @@
 
     filter1440Sponsors();
     filterMorningBrewSponsors();
-    highlightUnsubscribe();
   }
 
   function debouncedProcessEmail() {
@@ -234,128 +233,4 @@ function getRootTableContaining(text) {
   }
 
   return target;
-}
-
-function highlightUnsubscribe() {
-  // The problem is that not all emails have a table in its email content
-  // const table = getEmailTable();
-  // if (table) {
-  //   table.style.border = '2px solid green';
-  // }
-
-  const contentDiv = getEmailContentDiv();
-
-  if (contentDiv) {
-    // contentDiv.style.border = '2px solid red';
-
-    const unsubElement = findLastUnsubscribeElement(contentDiv);
-    if (unsubElement) {
-      unsubElement.style.border = "2px solid red";
-    }
-  }
-}
-
-/**
- * @returns {HTMLTableElement} of the email body, if there is one
- */
-function getEmailTable() {
-  const span = findToSpan();
-  span.style.backgroundColor = "yellow";
-  const table = findNextTable(span);
-  return table;
-}
-
-function findToSpan() {
-  // Select all spans
-  const spans = document.querySelectorAll("span");
-
-  // Find the span whose text starts with "to "
-  return Array.from(spans).find((span) =>
-    span.textContent.trim().toLowerCase().startsWith("to "),
-  );
-}
-
-function findNextTable(startElement) {
-  const walker = document.createTreeWalker(
-    startElement.getRootNode(),
-    NodeFilter.SHOW_ELEMENT,
-    null,
-    false,
-  );
-
-  // Set walker to start from the given element
-  walker.currentNode = startElement;
-
-  // Find next table
-  while (walker.nextNode()) {
-    if (walker.currentNode.tagName.toLowerCase() === "table") {
-      return walker.currentNode;
-    }
-  }
-
-  return null;
-}
-
-function getEmailContentDiv() {
-  const adnAdsDiv = document.querySelector(".adn.ads");
-
-  if (!adnAdsDiv) {
-    return null;
-  }
-
-  const children = adnAdsDiv.children;
-  if (children.length < 2) {
-    return null;
-  }
-  const secondChild = children[1];
-
-  const emailContentDiv = secondChild.lastElementChild;
-  if (!emailContentDiv) {
-    return null;
-  }
-
-  return emailContentDiv;
-}
-
-function findLastUnsubscribeElement(rootElement) {
-  if (!rootElement) {
-    return null;
-  }
-
-  let lastUnsubscribeElement = null;
-  const walker = document.createTreeWalker(
-    rootElement,
-    NodeFilter.SHOW_ELEMENT,
-    null,
-    false,
-  );
-
-  while (walker.nextNode()) {
-    const element = walker.currentNode;
-    const elementText = element.textContent?.toLowerCase() || "";
-
-    if (hasUnsubscribeKeywords(elementText)) {
-      const hasChildElements = element.children.length > 0;
-      const hasChildrenWithText =
-        hasChildElements &&
-        Array.from(element.children).some((child) =>
-          hasUnsubscribeKeywords(child.textContent?.toLowerCase()),
-        );
-
-      if (!hasChildrenWithText) {
-        lastUnsubscribeElement = element;
-      }
-    }
-  }
-
-  return lastUnsubscribeElement;
-}
-
-function hasUnsubscribeKeywords(text) {
-  return (
-    text.includes("unsubscribe") ||
-    text.includes("opt out") ||
-    text.includes("manage your preferences") ||
-    text.includes("manage preferences")
-  );
 }
