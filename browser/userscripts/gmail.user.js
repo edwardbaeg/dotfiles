@@ -1,16 +1,18 @@
 // ==UserScript==
 // @name         Gmail stuffs
 // @namespace    http://tampermonkey.net/
-// @version      2026.12.25
+// @version      2026.12.25.1
 // @description  try to take over the world!
 // @author       You
 // @match        https://mail.google.com/mail/u/0/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=tampermonkey.net
 // @grant        none
+// @updateURL    https://raw.githubusercontent.com/edwardbaeg/dotfiles/master/browser/userscripts/gmail.user.js
+// @downloadURL  https://raw.githubusercontent.com/edwardbaeg/dotfiles/master/browser/userscripts/gmail.user.js
 // ==/UserScript==
 
 // TODO?: use TS source file
-(function main() {
+function main() {
   "use strict";
 
   let curr = "";
@@ -83,7 +85,7 @@
   } else {
     startObserving();
   }
-})();
+}
 
 let alertEl = null;
 function createAlertEl(message = "<missing title>") {
@@ -234,3 +236,6 @@ function getRootTableContaining(text) {
 
   return target;
 }
+
+// Start last, once every constant and function above is defined.
+main();
