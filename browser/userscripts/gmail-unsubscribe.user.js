@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         Gmail: highlight unsubscribe
 // @namespace    https://github.com/edwardbaeg/dotfiles
-// @version      2026-12-25
+// @version      2026.12.25
 // @description  Outline the unsubscribe link(s) in every open Gmail message
 // @match        https://mail.google.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=mail.google.com
 // @grant        none
 // @run-at       document-idle
+// @updateURL    https://raw.githubusercontent.com/edwardbaeg/dotfiles/main/browser/userscripts/gmail-unsubscribe.user.js
+// @downloadURL  https://raw.githubusercontent.com/edwardbaeg/dotfiles/main/browser/userscripts/gmail-unsubscribe.user.js
 // ==/UserScript==
 
 (function main() {
