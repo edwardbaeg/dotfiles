@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail: highlight unsubscribe
 // @namespace    https://github.com/edwardbaeg/dotfiles
-// @version      2026.12.25
+// @version      2026.12.25.1
 // @description  Outline the unsubscribe link(s) in every open Gmail message
 // @match        https://mail.google.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=mail.google.com
@@ -86,8 +86,12 @@
 
       const block = parent.closest("p, li, td, div") || parent;
       const links = [...block.querySelectorAll("a[href]")].filter((a) => textOf(a).length < 80);
-      if (links.length > 0 && links.length <= 3) {
-        links.forEach((a) => add(a, 2));
+      // The link that belongs to the words: the first one after them, else the last one before.
+      const after = links.find((a) => node.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const nearest = after ?? links.at(-1);
+      // In a big block (a whole email body) the "nearest" link may have nothing to do with the words.
+      if (nearest && textOf(block).length < 400) {
+        add(nearest, 2);
       } else if (textOf(parent).length < 200) {
         add(parent, 1); // no link to point at: mark the words themselves
       }
