@@ -1,0 +1,96 @@
+[
+  {
+    "id": "ff-better-findbar",
+    "name": "Better Find Bar",
+    "description": "Improves the find bar, making it floating with theme match and customization.",
+    "homepage": "https://github.com/RobotoSkunk/ff-better-findbar",
+    "image": "https://raw.githubusercontent.com/RobotoSkunk/ff-better-findbar/refs/heads/main/image.png",
+    "style": {
+      "chrome": "userChrome.css",
+      "content": ""
+    },
+    "preferences": "preferences.json",
+    "readme": "https://raw.githubusercontent.com/RobotoSkunk/ff-better-findbar/refs/heads/main/README.md",
+    "author": "RobotoSkunk",
+    "version": "1.7.1",
+    "tags": [
+      "better",
+      "find",
+      "bar",
+      "search",
+      "findbar",
+      "searchbar",
+      "find-bar",
+      "search-bar"
+    ],
+    "createdAt": "2024-11-24",
+    "updatedAt": "2026-09-8",
+    "fork": [
+      "zen",
+      "floorp",
+      "firefox",
+      "librewolf",
+      "mullvad"
+    ],
+    "stars": 0,
+    "commit": "abaefc964507b1b3ed88ebff7d7744d4e9782c17",
+    "origin": "store",
+    "no-updates": false,
+    "enabled": true
+  },
+  {
+    "id": "10otprqgd-1at91b7od-68zv8g66h",
+    "homepage": "Seismix/zen-ghost-tabs",
+    "name": "zen-ghost-tabs",
+    "version": "1.0.0",
+    "description": "Mod for the Zen browser than makes unloaded tabs and tab folders easier to notice",
+    "updatedAt": "2026-12-22T03:09:42Z",
+    "style": {
+      "chrome": "chrome.css",
+      "content": ""
+    },
+    "preferences": "preferences.json",
+    "no-updates": false,
+    "enabled": true
+  },
+  {
+    "id": "zen-command-palette",
+    "homepage": "https://github.com/Vertex-Mods/Zen-Command-Palette",
+    "name": "Zen Command Palette",
+    "description": "A powerful, extensible command interface for Zen Browser, seamlessly integrated into the URL bar. Inspired by Raycast and Arc.",
+    "author": "Bibek Bhusal",
+    "version": "2.0.0",
+    "updatedAt": "2026-10-09",
+    "tags": [
+      "command",
+      "palette",
+      "raycast",
+      "arc",
+      "productivity",
+      "zen browser",
+      "urlbar"
+    ],
+    "fork": [
+      "zen"
+    ],
+    "preferences": "preferences.json",
+    "style": {
+      "chrome": "style.css",
+      "content": ""
+    },
+    "scripts": {
+      "zen-command-palette.uc.js": {
+        "include": [
+          "chrome://browser/content/browser.xhtml"
+        ]
+      }
+    },
+    "readme": "https://raw.githubusercontent.com/Vertex-Mods/Zen-Command-Palette/main/readme.md",
+    "createdAt": "2024-09-07",
+    "stars": 37,
+    "commit": "708c42875511a8eb57960a6482284b6af8ca32f2",
+    "origin": "store",
+    "no-updates": false,
+    "enabled": true
+  }
+]
