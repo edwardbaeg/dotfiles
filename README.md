@@ -84,6 +84,13 @@ These are mostly brew packages.
 - `tlrc` community written short man pages (command is tldr; tlrc is rust client of tldr)
 - `zoxide` directory jumper
 
+#### gh extensions
+
+Install with `gh extension install <repo>`.
+
+- `dlvhdr/gh-dash` pr and issue dashboard
+- `yusukebe/gh-markdown-preview` github style markdown preview in the browser
+
 #### TUI
 
 - `lazygit` git interface
