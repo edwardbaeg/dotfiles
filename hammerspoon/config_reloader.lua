@@ -3,8 +3,14 @@
 local hyperkey = { "cmd", "ctrl" }
 local toggleFeature = require("common/toggle_feature")
 
--- Pathwatcher for file changes
-ReloadWatcher = hs.pathwatcher.new(os.getenv("HOME") .. "/dev/dotfiles/hammerspoon/", function(files)
+local home = os.getenv("HOME")
+-- The private dir only exists where the private dotfiles are checked out
+local WATCHED_DIRS = {
+   home .. "/dev/dotfiles/hammerspoon/",
+   home .. "/dev/dotfiles-private/hammerspoon-private/",
+}
+
+local function onFilesChanged(files)
    local doReload = false
    for _, file in pairs(files) do
       if file:sub(-4) == ".lua" then
@@ -18,7 +24,28 @@ ReloadWatcher = hs.pathwatcher.new(os.getenv("HOME") .. "/dev/dotfiles/hammerspo
          hs.reload()
       end)
    end
-end)
+end
+
+-- Global so the watchers aren't garbage collected
+---@type hs.pathwatcher[]
+ReloadWatchers = {}
+for _, dir in ipairs(WATCHED_DIRS) do
+   if hs.fs.attributes(dir) then
+      table.insert(ReloadWatchers, hs.pathwatcher.new(dir, onFilesChanged))
+   end
+end
+
+local function startWatchers()
+   for _, watcher in ipairs(ReloadWatchers) do
+      watcher:start()
+   end
+end
+
+local function stopWatchers()
+   for _, watcher in ipairs(ReloadWatchers) do
+      watcher:stop()
+   end
+end
 
 -- Create auto-reload toggle feature using the common abstraction
 local autoreload = toggleFeature.new({
@@ -26,7 +53,7 @@ local autoreload = toggleFeature.new({
    abbreviation = "AR",
    settingsKey = "autoreloadEnabled",
    onEnable = function()
-      ReloadWatcher:start()
+      startWatchers()
       -- Force immediate reload when enabling
       hs.alert("Auto-reload enabled - reloading...")
       hs.timer.doAfter(0.1, function()
@@ -34,7 +61,7 @@ local autoreload = toggleFeature.new({
       end)
    end,
    onDisable = function()
-      ReloadWatcher:stop()
+      stopWatchers()
       hs.alert("Auto-reload disabled")
    end,
    defaultState = true,
@@ -64,7 +91,7 @@ end)
 -- Initialize auto-reload state from settings
 local savedState = autoreload.isEnabled()
 if savedState then
-   ReloadWatcher:start()
+   startWatchers()
 else
-   ReloadWatcher:stop()
+   stopWatchers()
 end
