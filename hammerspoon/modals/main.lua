@@ -1,6 +1,6 @@
 local config = require("modals.config")
 local helpers = require("common.helpers")
-local dia = require("utils-dia")
+local mode = require("mode")
 
 ---@type SimpleModalItem[]
 return {
@@ -17,7 +17,7 @@ return {
       "O",
       "Todoist",
       function()
-         if dia.getBrowser() ~= "diaWork" then
+         if mode.get() ~= "work" then
             hs.application.launchOrFocus("Todoist")
          else
             hs.urlevent.openURL("todoist://project?id=work-6fhMfJp63x2pVhjX")

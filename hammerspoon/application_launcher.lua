@@ -1,7 +1,9 @@
 ---@type Constants
 local constants = require("common/constants")
 local hyperkey, allkey = constants.hyperkey, constants.allkey
+local config = require("common/config")
 local dia = require("utils-dia")
+local mode = require("mode")
 
 local M = {}
 
@@ -44,8 +46,9 @@ end
 ---@param appName string
 ---@param path string bundle path of the running app
 ---@param openPath? string what to open when it isn't running (defaults to path)
+---@return hs.hotkey
 local function assignAppPathHotKey(modifiers, key, appName, path, openPath)
-   hs.hotkey.bind(modifiers, key, function()
+   return hs.hotkey.bind(modifiers, key, function()
       local app = findAppByPath(path)
       if app and #app:allWindows() > 0 then
          app:activate()
@@ -59,26 +62,39 @@ local function assignAppPathHotKey(modifiers, key, appName, path, openPath)
    end)
 end
 
-local home = os.getenv("HOME")
-
 -- { key, appName, modifiers?, path?, openPath? }; modifiers defaults to hyperkey
 local mappings = {
    -- { "0", "Ghostty" },
    { "return", "Ghostty" },
    -- { "'", "Ghostty" },
    -- { "8", "Slack" },
-   -- Both Claude profiles run as "Claude" with the same bundle ID
-   { "P", "Claude", path = "/Applications/Claude.app" },
-   {
-      "P",
-      "Claude Personal",
-      allkey,
-      path = home .. "/Library/Application Support/claude-multiprofile/apps/Claude personal.app",
-      -- claude-multiprofile's launcher starts that copy on the personal profile
-      openPath = home .. "/Applications/Claude Personal.app",
-   },
    -- { "P", "Perplexity" },
 }
+
+local CLAUDE_KEY = "P"
+
+---@type hs.hotkey[]
+local claudeHotkeys = {}
+
+---@param modifiers table
+---@param app AppPathConfig|nil
+local function bindClaudeHotkey(modifiers, app)
+   if app then
+      -- By path, since Claude profiles can run as "Claude" with the same bundle ID
+      table.insert(claudeHotkeys, assignAppPathHotKey(modifiers, CLAUDE_KEY, app.name, app.path, app.openPath))
+   end
+end
+
+-- Which Claude app each key opens is declared per mode in common/config.lua
+local function setupClaudeHotkeys()
+   for _, hotkey in ipairs(claudeHotkeys) do
+      hotkey:delete()
+   end
+   claudeHotkeys = {}
+   local modeConfig = config.modes[mode.get()]
+   bindClaudeHotkey(hyperkey, config.claudeApps[modeConfig.claude])
+   bindClaudeHotkey(allkey, config.claudeApps[modeConfig.claudeSecondary])
+end
 
 function Main()
    for _, mapping in ipairs(mappings) do
@@ -89,6 +105,9 @@ function Main()
          assignAppHotKey(modifiers, key, appName)
       end
    end
+
+   setupClaudeHotkeys()
+   mode.onChange(setupClaudeHotkeys)
 
    dia.setup(assignAppHotKey)
 

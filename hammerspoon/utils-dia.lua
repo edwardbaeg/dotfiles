@@ -2,20 +2,18 @@
 local constants = require("common/constants")
 local hyperkey, allkey = constants.hyperkey, constants.allkey
 local toggleFeature = require("common/toggle_feature")
+local config = require("common/config")
+local mode = require("mode")
 
 local M = {}
 
 local BROWSER_KEY = ";"
 -- local BROWSER_KEY = "9"
 
-local PERSONAL_PROFILE = "2"
-local WORK_PROFILE = "4"
-local PROFILE_6 = "6"
-
 ---@type fun(modifiers: table, key: string, appName: string, callback?: function)
 local assignAppHotKey
 
----@param profileIndex string
+---@param profileIndex integer|string
 local function setDiaProfile(profileIndex)
    -- AppleScript rather than a keystroke, so it can't land in another app while Dia is still coming forward
    local ok = hs.osascript.applescript(string.format(
@@ -27,36 +25,28 @@ local function setDiaProfile(profileIndex)
       tonumber(profileIndex)
    ))
    if not ok then
-      hs.alert("Couldn't switch Dia to profile " .. profileIndex)
+      hs.alert("Couldn't switch Dia to profile " .. tostring(profileIndex))
    end
 end
 
----@alias Browser "zen"|"diaPersonal"|"diaWork"|"dia6"
-
----@type table<Browser, string>
-local BROWSER_LABELS = {
-   zen = "Zen",
-   diaPersonal = "Dia Personal",
-   diaWork = "Dia Work",
-   dia6 = "Dia #6",
-}
-local BROWSER_ORDER = { "zen", "diaPersonal", "diaWork", "dia6" }
+-- Browsers are declared in common/config.lua and referred to by id
+local browsersById = config.browsersById
 
 -- Stored with the PID so the override survives config reloads but not a Hammerspoon restart
 local SETTINGS_KEY = "browserOverride"
 
----@return Browser|nil
+---@return string|nil
 local function getOverride()
    local saved = hs.settings.get(SETTINGS_KEY)
-   if type(saved) == "table" and saved.pid == hs.processInfo.processID and BROWSER_LABELS[saved.browser] then
+   if type(saved) == "table" and saved.pid == hs.processInfo.processID and browsersById[saved.browser] then
       return saved.browser
    end
    return nil
 end
 
----@return Browser
+---@return string id of the active browser
 function M.getBrowser()
-   return getOverride() or (constants.isPersonal and "zen" or "diaWork")
+   return getOverride() or config.modes[mode.get()].browser
 end
 
 local menubar = hs.menubar.new()
@@ -68,7 +58,7 @@ local function updateMenubar()
    local override = getOverride()
    -- ✓ = default browser, ✗ = overridden
    menubar:setTitle(toggleFeature.title("BD", override == nil))
-   menubar:setTooltip("Browser: " .. BROWSER_LABELS[M.getBrowser()])
+   menubar:setTooltip("Browser: " .. M.getBrowserLabel(M.getBrowser()))
 
    local menu = {
       {
@@ -79,16 +69,31 @@ local function updateMenubar()
          end,
       },
    }
-   for _, browser in ipairs(BROWSER_ORDER) do
+   for _, browser in ipairs(config.browsers) do
       table.insert(menu, {
-         title = BROWSER_LABELS[browser],
-         checked = override == browser,
+         title = browser.label,
+         checked = override == browser.id,
          fn = function()
-            M.setBrowser(browser)
+            M.setBrowser(browser.id)
          end,
       })
    end
    menubar:setMenu(menu)
+end
+
+---@param browser BrowserConfig
+local function focusProfile(browser)
+   if browser.diaProfile then
+      setDiaProfile(browser.diaProfile)
+   end
+end
+
+---@param modifiers table
+---@param browser BrowserConfig
+local function bindBrowserHotkey(modifiers, browser)
+   assignAppHotKey(modifiers, BROWSER_KEY, browser.app, function()
+      focusProfile(browser)
+   end)
 end
 
 local function setupBrowserHotkeys()
@@ -101,64 +106,42 @@ local function setupBrowserHotkeys()
    hs.hotkey.disableAll(hyperkey, BROWSER_KEY)
    hs.hotkey.disableAll(allkey, BROWSER_KEY)
 
-   local setPersonal = function()
-      setDiaProfile(PERSONAL_PROFILE)
-   end
-   local setWork = function()
-      setDiaProfile(WORK_PROFILE)
-   end
-   local setProfile6 = function()
-      setDiaProfile(PROFILE_6)
-   end
-
-   local browser = M.getBrowser()
-   if browser == "zen" then
-      assignAppHotKey(hyperkey, BROWSER_KEY, "Zen")
-      assignAppHotKey(allkey, BROWSER_KEY, "Zen")
-   elseif browser == "dia6" then
-      assignAppHotKey(hyperkey, BROWSER_KEY, "Dia", setProfile6)
-      assignAppHotKey(allkey, BROWSER_KEY, "Dia", setWork)
-   elseif browser == "diaPersonal" then
-      assignAppHotKey(hyperkey, BROWSER_KEY, "Dia", setPersonal)
-      assignAppHotKey(allkey, BROWSER_KEY, "Dia", setWork)
-   else
-      assignAppHotKey(hyperkey, BROWSER_KEY, "Dia", setWork)
-      assignAppHotKey(allkey, BROWSER_KEY, "Zen")
-   end
+   local browser = browsersById[M.getBrowser()]
+   bindBrowserHotkey(hyperkey, browser)
+   bindBrowserHotkey(allkey, browsersById[browser.secondary] or browser)
 end
 
--- Choosy lists apps rather than profiles, so every Dia profile maps to Dia
----@type table<Browser, string>
-local CHOOSY_APPS = {
-   zen = "Zen",
-   diaPersonal = "Dia",
-   diaWork = "Dia",
-   dia6 = "Dia",
-}
 local CHOOSY_SCRIPT = os.getenv("HOME") .. "/bin/choosy-default.sh"
 
 ---@type hs.task|nil
 local choosyTask = nil
 
 -- Debounced so cycling through browsers restarts Choosy once, for the final pick
-local choosySync
-choosySync = hs.timer.delayed.new(0.5, function()
+local choosyTimer
+choosyTimer = hs.timer.delayed.new(0.5, function()
    -- Two runs at once would race on Choosy's restart, so wait for the current one
    if choosyTask and choosyTask:isRunning() then
-      choosySync:start()
+      choosyTimer:start()
       return
    end
    choosyTask = hs.task.new(CHOOSY_SCRIPT, function(exitCode, _stdout, stderr)
       if exitCode ~= 0 then
          hs.alert("Choosy sync failed: " .. stderr)
       end
-   end, { CHOOSY_APPS[M.getBrowser()] })
+      -- Choosy lists apps rather than profiles, so every profile of an app maps to that app
+   end, { browsersById[M.getBrowser()].app })
    if not (choosyTask and choosyTask:start()) then
       hs.alert("Choosy sync failed: couldn't run " .. CHOOSY_SCRIPT)
    end
 end)
 
----@param browser Browser|nil nil falls back to the machine default
+local function syncChoosy()
+   if config.choosySync then
+      choosyTimer:start()
+   end
+end
+
+---@param browser string|nil browser id; nil falls back to the mode's default
 function M.setBrowser(browser)
    if browser == nil then
       hs.settings.clear(SETTINGS_KEY)
@@ -167,29 +150,30 @@ function M.setBrowser(browser)
    end
    updateMenubar()
    setupBrowserHotkeys()
-   choosySync:start()
-   hs.alert("Browser: " .. BROWSER_LABELS[M.getBrowser()] .. (browser == nil and " (default)" or ""))
+   syncChoosy()
+   hs.alert("Browser: " .. M.getBrowserLabel(M.getBrowser()) .. (browser == nil and " (default)" or ""))
 end
 
 -- Steps through default -> each browser -> default
 function M.cycleBrowser()
    local override = getOverride()
+   local browsers = config.browsers
    if override == nil then
-      M.setBrowser(BROWSER_ORDER[1])
+      M.setBrowser(browsers[1].id)
       return
    end
-   for i, browser in ipairs(BROWSER_ORDER) do
-      if browser == override then
-         M.setBrowser(BROWSER_ORDER[i + 1])
+   for i, browser in ipairs(browsers) do
+      if browser.id == override then
+         M.setBrowser(browsers[i + 1] and browsers[i + 1].id or nil)
          return
       end
    end
 end
 
----@param browser Browser
+---@param browser string browser id
 ---@return string
 function M.getBrowserLabel(browser)
-   return BROWSER_LABELS[browser]
+   return browsersById[browser].label
 end
 
 -- Passed in rather than required to avoid a circular require with application_launcher
@@ -199,35 +183,37 @@ function M.setup(hotKeyBinder)
 
    updateMenubar()
    setupBrowserHotkeys()
+   -- The mode outlives a Hammerspoon restart, so Choosy can be out of step with it on load
+   syncChoosy()
 
-   -- usage: hammerspoon://browser?name=zen|diaPersonal|diaWork|dia6|default
+   mode.onChange(function()
+      updateMenubar()
+      setupBrowserHotkeys()
+      syncChoosy()
+   end)
+
+   -- usage: hammerspoon://browser?name=<browser id>|default
    hs.urlevent.bind("browser", function(_name, params)
       local name = params and params.name
       if name == "default" then
          M.setBrowser(nil)
-      elseif BROWSER_LABELS[name] then
+      elseif browsersById[name] then
          M.setBrowser(name)
       else
          hs.alert("Unknown browser: " .. tostring(name))
       end
    end)
 
-   -- usage: hammerspoon://diaPersonal
-   hs.urlevent.bind("diaPersonal", function()
-      local success = hs.application.launchOrFocus("Dia")
-      if success then
-         setDiaProfile(PERSONAL_PROFILE)
-      end
-   end)
+   -- usage: hammerspoon://<browser id> focuses that browser
+   for _, browser in ipairs(config.browsers) do
+      hs.urlevent.bind(browser.id, function()
+         if hs.application.launchOrFocus(browser.app) then
+            focusProfile(browser)
+         end
+      end)
+   end
 
-   -- usage: hammerspoon://diaWork
-   hs.urlevent.bind("diaWork", function()
-      local success = hs.application.launchOrFocus("Dia")
-      if success then
-         setDiaProfile(WORK_PROFILE)
-      end
-   end)
-
+   -- usage: hammerspoon://dia?profile=N
    hs.urlevent.bind("dia", function(_name, params)
       local success = hs.application.launchOrFocus("Dia")
       if success and params.profile ~= nil and params.profile ~= "" then

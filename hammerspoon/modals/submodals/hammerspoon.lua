@@ -1,6 +1,7 @@
 local config = require("modals.config")
 local registry = require("common.feature_registry")
 local dia = require("utils-dia")
+local mode = require("mode")
 
 ---@type SimpleModalItem[]
 return {
@@ -31,6 +32,16 @@ return {
          if autoreload then
             autoreload.toggle()
          end
+      end,
+   },
+   {
+      type = "custom",
+      "M",
+      function()
+         return "Mode: " .. mode.getLabel()
+      end,
+      function()
+         mode.toggle()
       end,
    },
    {
