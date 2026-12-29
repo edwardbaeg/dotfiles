@@ -78,7 +78,7 @@ These are mostly brew packages.
 - `fd` better find (fd-find for `apt`)
 - `fzf` fuzzy finder
 - `gdu` better ncdu, disk usage viewer
-- `kanata` cross platform keyboard layout manager
+- `kanata` cross platform keyboard remapper
 - `ripgrep` better grep (and faster than ag)
 - `stow` symlink manager
 - `tlrc` community written short man pages (command is tldr; tlrc is rust client of tldr)
@@ -170,7 +170,7 @@ defaults write -g ApplePressAndHoldEnabled -bool false
 - `Dropover`: drag & drop temporary file shelf
 - `Hammerspoon`: mac scripting
 - `JankyBorders`: visually highlight focused window (need to start brew service)
-- `Karabiner Elements`: remap keys; RShift -> Backspace; Fn -> Fn on external keyboards (maintain for builtin)
+- `Karabiner Elements`: remap keys; RShift -> Backspace; Fn -> Fn on external keyboards (maintain for builtin); provides the driver for kanata
 - `LocalSend`: file transfer
 - `Mac Mouse Fix`: invert mouse scrolling, fancy remaps, add smooth scrolling
 - `Raycast`: launcher
@@ -185,6 +185,7 @@ defaults write -g ApplePressAndHoldEnabled -bool false
 
 - syncthing
 - borders
+- kanata (needs `sudo`)
 
 ### oh-my-zsh
 
@@ -228,7 +229,9 @@ Configuration: [init.lua](hammerspoon/init.lua)
 
 Remap Capslock to Control under MacOs settings: Keyboard -> Keyboard Shortcuts -> Modifier Keys
 
-Keyboard layers (0-index), global keyboard bindings are managed through ZSA Oryx firmware, Hammerspoon, and Karabiner Elements
+Keyboard layers (0-index), global keyboard bindings are managed through ZSA Oryx firmware (Moonlander), kanata (other keyboards), Hammerspoon, and Karabiner Elements
+
+Moonlander layers and global bindings:
 
 - Symbols, numbers
   - `Layer 1`
@@ -240,6 +243,14 @@ Keyboard layers (0-index), global keyboard bindings are managed through ZSA Oryx
 - Window movement
   - `cmd` + `ctrl` + `hjkl mnbv`: move, resize
   - `cmd` + `ctrl` + `shift` + `hjkl`, change display
+
+#### Kanata
+
+Configuration: [kanata.kbd](kanata/kanata.kbd)
+
+- home row mods, layers, chords for every keyboard except the Moonlander
+- runs as a brew service
+- needs a driver and macOS permissions, see [setup](kanata/README.md)
 
 ### Mouse
 
