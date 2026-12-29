@@ -29,6 +29,7 @@ cask "font-0xproto" # font for ghostty and kitty
 cask "homebrew-app" # homebrew gui
 
 # Casks: self-updating, so brew upgrade skips them without --greedy-auto-updates
+cask "hammerspoon" # mac scripting; also links its `hs` cli
 cask "thaw" # menubar manager
 
 tap "FelixKratz/formulae" # required for janky borders

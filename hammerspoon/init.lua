@@ -16,7 +16,8 @@ require("window_management") -- window sizing and positions
 -- require("window_highlight") -- replaced with janky borders
 
 -- Install command line interface `hs`
-hs.ipc.cliInstall()
+-- Into homebrew's prefix, since the default /usr/local doesn't exist on Apple Silicon
+hs.ipc.cliInstall("/opt/homebrew")
 
 -- Builds annotations for Hammerspoon and install Spoons for lua lsp in ${configDir}/annotations
 -- This requires configuring lua_lsp workspace.library to point to the annotations dir
