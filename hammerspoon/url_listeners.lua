@@ -11,7 +11,7 @@ hs.urlevent.bind("alert", function(_, params)
    }, duration)
 end)
 
-hs.urlevent.bind("alertRaycast", function()
+hs.urlevent.bind("alert-raycast", function()
    local raycastUrl =
       "raycast://extensions/maxnyby/raycast-notification/index?arguments=%7B%22title%22%3A%22Server%20restarted%21%22%2C%22message%22%3A%22%22%2C%22type%22%3A%22%22%7D"
    hs.execute("open -g '" .. raycastUrl .. "'")

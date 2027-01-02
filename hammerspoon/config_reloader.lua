@@ -83,8 +83,8 @@ hs.hotkey.bind(hyperkey, "R", function()
 end)
 
 -- URL event for manual reload
--- hammerspoon://reloadConfig
-hs.urlevent.bind("reloadConfig", function()
+-- hammerspoon://reload-config
+hs.urlevent.bind("reload-config", function()
    reloadConfig()
 end)
 

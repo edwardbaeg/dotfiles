@@ -25,8 +25,8 @@ function Main()
       hs.eventtap.keyStroke({ "cmd", "shift" }, ".", linearApp)
    end
 
-   -- usage: hammerspoon://linearCopyUrl
-   hs.urlevent.bind("linearCopyUrl", function()
+   -- usage: hammerspoon://linear-copy-url
+   hs.urlevent.bind("linear-copy-url", function()
       linearCopyUrl()
    end)
 
